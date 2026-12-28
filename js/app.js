@@ -1,0 +1,569 @@
+(function () {
+  const Data = window.LingoFlowData;
+  const Audio = window.LingoAudio;
+  const SRS = window.LingoSRS;
+
+  let state = SRS.load();
+  let currentView = "dashboard";
+  let activeModalLesson = null;
+  let activeModalLevel = null;
+  let activeModalTab = "vocab";
+  let srsFlipped = false;
+
+  // DOM refs
+  const langSwitcher = document.getElementById("langSwitcher");
+  const contentArea = document.getElementById("contentArea");
+  const streakCount = document.getElementById("streakCount");
+  const dailyXpEl = document.getElementById("dailyXp");
+  const dailyGoalEl = document.getElementById("dailyGoal");
+  const dailyGoalBar = document.getElementById("dailyGoalBar");
+  const dailyGoalText = document.getElementById("dailyGoalText");
+  const dueCountBadge = document.getElementById("dueCountBadge");
+  const mistakeCountBadge = document.getElementById("mistakeCountBadge");
+  const dueCountBadgeMobile = document.getElementById("dueCountBadgeMobile");
+  const mistakeCountBadgeMobile = document.getElementById("mistakeCountBadgeMobile");
+  const togglePhoneticsBtn = document.getElementById("togglePhoneticsBtn");
+  const phoneticsState = document.getElementById("phoneticsState");
+  const themeToggleBtn = document.getElementById("themeToggleBtn");
+
+  // Modal refs
+  const lessonModal = document.getElementById("lessonModal");
+  const modalLevelTag = document.getElementById("modalLevelTag");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalBody = document.getElementById("modalBody");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+
+  function getActiveLang() {
+    return Data.languages.find((l) => l.id === state.activeLang) || Data.languages[0];
+  }
+
+  function addXp(amount) {
+    state.dailyXp += amount;
+    SRS.save(state);
+    updateStatsUI();
+  }
+
+  function applyThemeAndPhonetics() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    themeToggleBtn.textContent = state.theme === "dark" ? "☀️" : "🌙";
+    document.body.classList.toggle("phonetics-hidden", !state.showPhonetics);
+    phoneticsState.textContent = state.showPhonetics ? "開" : "關";
+  }
+
+  function updateStatsUI() {
+    const lang = getActiveLang();
+    streakCount.textContent = state.streak;
+    dailyXpEl.textContent = state.dailyXp;
+    dailyGoalEl.textContent = state.dailyGoal;
+
+    const pct = Math.min(100, Math.round((state.dailyXp / state.dailyGoal) * 100));
+    dailyGoalBar.style.width = `${pct}%`;
+    const remaining = Math.max(0, state.dailyGoal - state.dailyXp);
+    dailyGoalText.textContent =
+      remaining === 0
+        ? "🎉 已達成今日學習目標！"
+        : `再獲得 ${remaining} XP 即可完成今日目標`;
+
+    const dueCount = SRS.getDueCards(state, lang.id).length;
+    dueCountBadge.textContent = dueCount;
+    if (dueCountBadgeMobile) dueCountBadgeMobile.textContent = dueCount;
+
+    const langMistakes = state.mistakes.filter((m) => m.langId === lang.id);
+    mistakeCountBadge.textContent = langMistakes.length;
+    if (mistakeCountBadgeMobile) mistakeCountBadgeMobile.textContent = langMistakes.length;
+  }
+
+  function renderLangSwitcher() {
+    langSwitcher.innerHTML = Data.languages
+      .map(
+        (lang) => `
+        <button class="lang-btn ${lang.id === state.activeLang ? "active" : ""}" data-lang="${lang.id}">
+          <span>${lang.flag}</span>
+          <span>${lang.name}</span>
+        </button>
+      `
+      )
+      .join("");
+
+    langSwitcher.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeLang = btn.dataset.lang;
+        SRS.save(state);
+        renderLangSwitcher();
+        updateStatsUI();
+        renderCurrentView();
+      });
+    });
+  }
+
+  function renderDashboard() {
+    const lang = getActiveLang();
+    const totalLessons = lang.levels.reduce((acc, lv) => acc + lv.lessons.length, 0);
+    const doneLessons = lang.levels.reduce(
+      (acc, lv) => acc + lv.lessons.filter((ls) => state.completedLessons.includes(ls.id)).length,
+      0
+    );
+
+    contentArea.innerHTML = `
+      <section class="hero-banner">
+        <div>
+          <h1>${lang.flag} ${lang.name} · 5 級漸進學習路線</h1>
+          <p>${lang.subtitle}（已完成 ${doneLessons} / ${totalLessons} 課）</p>
+        </div>
+        <button class="btn btn-white" id="goToDailyBtn">📅 查看今日更新教材</button>
+      </section>
+
+      <section class="levels-grid">
+        ${lang.levels
+          .map(
+            (lv) => `
+          <div class="level-card">
+            <div class="level-header">
+              <div>
+                <span class="level-badge">${lv.code} · ${lv.cefr}</span>
+                <div class="level-title">${lv.title}</div>
+                <div class="level-desc">${lv.desc}</div>
+              </div>
+            </div>
+            <div class="lessons-row">
+              ${lv.lessons
+                .map((lesson) => {
+                  const isDone = state.completedLessons.includes(lesson.id);
+                  return `
+                  <div class="lesson-tile ${isDone ? "completed" : ""}" data-level="${lv.level}" data-lesson="${lesson.id}">
+                    <div class="lesson-tile-top">
+                      <span>${isDone ? "✅ 已完成" : "📖 未開始"}</span>
+                      <span>${lesson.vocab.length} 詞 · ${lesson.quiz.length} 題</span>
+                    </div>
+                    <div class="lesson-tile-title">${lesson.title}</div>
+                    <div class="lesson-tile-tags">
+                      ${lesson.focus.map((tag) => `<span class="mini-tag">${tag}</span>`).join("")}
+                    </div>
+                  </div>
+                `;
+                })
+                .join("")}
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </section>
+    `;
+
+    document.getElementById("goToDailyBtn").addEventListener("click", () => {
+      switchView("daily");
+    });
+
+    contentArea.querySelectorAll(".lesson-tile").forEach((tile) => {
+      tile.addEventListener("click", () => {
+        const levelNum = Number(tile.dataset.level);
+        const lessonId = tile.dataset.lesson;
+        openLessonModal(levelNum, lessonId);
+      });
+    });
+  }
+
+  function renderDailyView() {
+    const lang = getActiveLang();
+    const packs = [...Data.weeklyPacks];
+    if (state.syncedRemote) {
+      packs.unshift(Data.remoteUpdateSample);
+    }
+
+    contentArea.innerHTML = `
+      <section class="hero-banner">
+        <div>
+          <h1>📅 每日 / 每週更新課程教材</h1>
+          <p>系統每週定期推出主題特輯，並支援每日即時同步最新情境詞彙與例句。</p>
+        </div>
+        <button class="btn btn-white" id="syncUpdatesBtn">
+          ${state.syncedRemote ? "✅ 已同步今日最新微課" : "🔄 檢查並同步今日教材"}
+        </button>
+      </section>
+
+      <section class="feed-grid">
+        ${packs
+          .map((pack) => {
+            const langItems = pack.items.filter((i) => i.langId === lang.id);
+            const displayItems = langItems.length > 0 ? langItems : pack.items;
+            return `
+            <div class="feed-card">
+              <div class="feed-meta">
+                <span>${pack.weekId} · ${pack.date}</span>
+                <span class="mini-tag">${pack.badge}</span>
+              </div>
+              <h3>${pack.title}</h3>
+              <p class="level-desc">${pack.summary}</p>
+              ${displayItems
+                .map(
+                  (item, idx) => `
+                <div class="vocab-card">
+                  <div class="vocab-top">
+                    <span class="vocab-word">${item.word}</span>
+                    <button class="speak-btn feed-speak" data-text="${encodeURIComponent(item.word)}" data-speech="${lang.speechLang}" title="朗讀發音">🔊</button>
+                  </div>
+                  <div class="vocab-phonetic">${item.phonetic}</div>
+                  <div class="vocab-meaning">${item.meaning}</div>
+                  <div class="vocab-usage">${item.note}</div>
+                  <button class="btn btn-outline add-feed-srs" data-pack="${pack.weekId}" data-idx="${idx}" style="margin-top:6px; padding:6px 10px; font-size:12px;">
+                    ＋ 加入 SRS 記憶複習
+                  </button>
+                </div>
+              `
+                )
+                .join("")}
+            </div>
+          `;
+          })
+          .join("")}
+      </section>
+    `;
+
+    document.getElementById("syncUpdatesBtn").addEventListener("click", () => {
+      if (!state.syncedRemote) {
+        state.syncedRemote = true;
+        SRS.save(state);
+        addXp(10);
+        renderDailyView();
+      }
+    });
+
+    contentArea.querySelectorAll(".feed-speak").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Audio.speak(decodeURIComponent(btn.dataset.text), btn.dataset.speech);
+      });
+    });
+
+    contentArea.querySelectorAll(".add-feed-srs").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pack = packs.find((p) => p.weekId === btn.dataset.pack);
+        const langItems = pack.items.filter((i) => i.langId === lang.id);
+        const item = (langItems.length > 0 ? langItems : pack.items)[Number(btn.dataset.idx)];
+        SRS.addCardIfMissing(
+          state,
+          {
+            id: `${pack.weekId}-${item.langId}-${btn.dataset.idx}`,
+            word: item.word,
+            phonetic: item.phonetic,
+            meaning: item.meaning,
+            usage: item.note
+          },
+          lang.id,
+          lang.speechLang
+        );
+        SRS.save(state);
+        updateStatsUI();
+        btn.textContent = "✓ 已加入複習清單";
+        btn.disabled = true;
+      });
+    });
+  }
+
+  function renderReviewView() {
+    const lang = getActiveLang();
+    const dueCards = SRS.getDueCards(state, lang.id);
+
+    if (dueCards.length === 0) {
+      contentArea.innerHTML = `
+        <div class="srs-box">
+          <h2>🧠 ${lang.flag} ${lang.name} 間隔重複複習</h2>
+          <p class="level-desc" style="margin: 14px 0;">目前沒有到期的複習卡片！請先到「學習路線圖」完成課程，或從「每日更新」加入新單字。</p>
+          <button class="btn btn-primary" id="backToMapBtn">前往學習路線圖</button>
+        </div>
+      `;
+      document.getElementById("backToMapBtn").addEventListener("click", () => switchView("dashboard"));
+      return;
+    }
+
+    const card = dueCards[0];
+    contentArea.innerHTML = `
+      <div class="srs-box">
+        <div class="feed-meta">
+          <span>待複習卡片：剩餘 ${dueCards.length} 張</span>
+          <span>SM-2 記憶演算法</span>
+        </div>
+        <div class="srs-word">${card.word}</div>
+        <div class="vocab-phonetic" style="margin-bottom: 10px;">${card.phonetic}</div>
+        <button class="btn btn-outline" id="srsSpeakBtn" style="margin-bottom: 14px;">🔊 聆聽發音</button>
+
+        ${
+          !srsFlipped
+            ? `<div><button class="btn btn-primary" id="flipCardBtn" style="width:100%;">顯示中文解釋與用法</button></div>`
+            : `
+          <div class="grammar-box" style="text-align:left; margin-top:10px;">
+            <h4>${card.meaning}</h4>
+            <p class="vocab-usage">${card.usage || ""}</p>
+          </div>
+          <div class="srs-actions">
+            <button class="srs-grade-btn" data-q="0">忘記了<br><small>明天再試</small></button>
+            <button class="srs-grade-btn" data-q="3">有點難<br><small>短期複習</small></button>
+            <button class="srs-grade-btn" data-q="4">記住了<br><small>正常間隔</small></button>
+            <button class="srs-grade-btn" data-q="5">超簡單<br><small>拉長間隔</small></button>
+          </div>
+        `
+        }
+      </div>
+    `;
+
+    document.getElementById("srsSpeakBtn").addEventListener("click", () => {
+      Audio.speak(card.word, card.speechLang);
+    });
+
+    if (!srsFlipped) {
+      document.getElementById("flipCardBtn").addEventListener("click", () => {
+        srsFlipped = true;
+        renderReviewView();
+      });
+    } else {
+      contentArea.querySelectorAll(".srs-grade-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SRS.reviewCard(state, card.id, Number(btn.dataset.q));
+          srsFlipped = false;
+          addXp(5);
+          renderReviewView();
+        });
+      });
+    }
+  }
+
+  function renderMistakesView() {
+    const lang = getActiveLang();
+    const list = state.mistakes.filter((m) => m.langId === lang.id);
+
+    contentArea.innerHTML = `
+      <section class="level-card">
+        <div class="level-header">
+          <div>
+            <div class="level-title">📌 ${lang.flag} ${lang.name} 錯題本</div>
+            <div class="level-desc">測驗答錯的題目會自動收錄於此，方便針對弱點重複強化。</div>
+          </div>
+        </div>
+        ${
+          list.length === 0
+            ? `<p class="level-desc">太棒了！目前沒有錯題紀錄。</p>`
+            : `<div class="dialogue-list">
+              ${list
+                .map(
+                  (m, idx) => `
+                <div class="dialogue-line">
+                  <div>
+                    <div class="dialogue-speaker">錯題紀錄</div>
+                    <div class="vocab-meaning">${m.q}</div>
+                    <div class="vocab-phonetic" style="margin-top:4px;">正確答案：${m.correctAnswer}</div>
+                  </div>
+                  <button class="btn btn-outline remove-mistake-btn" data-idx="${idx}">已掌握 ✓</button>
+                </div>
+              `
+                )
+                .join("")}
+            </div>`
+        }
+      </section>
+    `;
+
+    contentArea.querySelectorAll(".remove-mistake-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = list[Number(btn.dataset.idx)];
+        state.mistakes = state.mistakes.filter((m) => m !== target);
+        SRS.save(state);
+        updateStatsUI();
+        renderMistakesView();
+      });
+    });
+  }
+
+  function openLessonModal(levelNum, lessonId) {
+    const lang = getActiveLang();
+    const levelObj = lang.levels.find((lv) => lv.level === levelNum);
+    const lessonObj = levelObj.lessons.find((ls) => ls.id === lessonId);
+    activeModalLevel = levelObj;
+    activeModalLesson = lessonObj;
+    activeModalTab = "vocab";
+
+    // Auto-add lesson vocab to SRS deck on open
+    lessonObj.vocab.forEach((v) => SRS.addCardIfMissing(state, v, lang.id, lang.speechLang));
+    SRS.save(state);
+    updateStatsUI();
+
+    modalLevelTag.textContent = `${lang.flag} ${lang.name} · ${levelObj.code} (${levelObj.cefr})`;
+    modalTitle.textContent = lessonObj.title;
+    lessonModal.classList.remove("hidden");
+    renderModalTab();
+  }
+
+  function renderModalTab() {
+    const lang = getActiveLang();
+    document.querySelectorAll(".modal-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.tab === activeModalTab);
+    });
+
+    if (activeModalTab === "vocab") {
+      modalBody.innerHTML = `
+        <div class="grammar-box">
+          <h4>💡 核心文法：${activeModalLesson.grammar.title}</h4>
+          <p style="font-size:14px;">${activeModalLesson.grammar.note}</p>
+        </div>
+        <div class="vocab-list">
+          ${activeModalLesson.vocab
+            .map(
+              (v) => `
+            <div class="vocab-card">
+              <div class="vocab-top">
+                <span class="vocab-word">${v.word}</span>
+                <button class="speak-btn modal-speak" data-text="${encodeURIComponent(v.word)}">🔊</button>
+              </div>
+              <div class="vocab-phonetic">${v.phonetic}</div>
+              <div class="vocab-meaning">${v.meaning}</div>
+              <div class="vocab-usage">${v.usage}</div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+    } else if (activeModalTab === "dialogue") {
+      modalBody.innerHTML = `
+        <div class="dialogue-list">
+          ${activeModalLesson.dialogue
+            .map(
+              (d) => `
+            <div class="dialogue-line">
+              <div>
+                <div class="dialogue-speaker">${d.speaker}</div>
+                <div class="dialogue-native">${d.native}</div>
+                <div class="dialogue-phonetic">${d.phonetic}</div>
+                <div class="dialogue-zh">${d.zh}</div>
+              </div>
+              <button class="speak-btn modal-speak" data-text="${encodeURIComponent(d.native)}">🔊</button>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+    } else if (activeModalTab === "quiz") {
+      modalBody.innerHTML = `
+        ${activeModalLesson.quiz
+          .map(
+            (qItem, qIdx) => `
+          <div class="quiz-card" data-qidx="${qIdx}">
+            <div class="quiz-question">Q${qIdx + 1}. ${qItem.q}</div>
+            <div class="quiz-options">
+              ${qItem.options
+                .map(
+                  (opt, oIdx) => `
+                <button class="quiz-option" data-qidx="${qIdx}" data-oidx="${oIdx}">${opt}</button>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+        <button class="btn btn-primary" id="completeLessonBtn">完成本課並領取 +20 XP</button>
+      `;
+
+      modalBody.querySelectorAll(".quiz-option").forEach((optBtn) => {
+        optBtn.addEventListener("click", () => {
+          const qIdx = Number(optBtn.dataset.qidx);
+          const oIdx = Number(optBtn.dataset.oidx);
+          const qItem = activeModalLesson.quiz[qIdx];
+          const card = optBtn.closest(".quiz-card");
+          if (card.dataset.answered) return;
+          card.dataset.answered = "true";
+
+          if (oIdx === qItem.answer) {
+            optBtn.classList.add("correct");
+            addXp(10);
+          } else {
+            optBtn.classList.add("wrong");
+            card.querySelectorAll(".quiz-option")[qItem.answer].classList.add("correct");
+            state.mistakes.push({
+              id: `${activeModalLesson.id}-${qIdx}`,
+              langId: lang.id,
+              q: qItem.q,
+              correctAnswer: qItem.options[qItem.answer]
+            });
+            SRS.save(state);
+            updateStatsUI();
+          }
+        });
+      });
+
+      document.getElementById("completeLessonBtn").addEventListener("click", () => {
+        if (!state.completedLessons.includes(activeModalLesson.id)) {
+          state.completedLessons.push(activeModalLesson.id);
+          addXp(20);
+        }
+        lessonModal.classList.add("hidden");
+        renderCurrentView();
+      });
+    }
+
+    modalBody.querySelectorAll(".modal-speak").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Audio.speak(decodeURIComponent(btn.dataset.text), lang.speechLang);
+      });
+    });
+  }
+
+  function switchView(viewName) {
+    currentView = viewName;
+    document.querySelectorAll(".nav-item, .mobile-nav-item").forEach((item) => {
+      item.classList.toggle("active", item.dataset.view === viewName);
+    });
+    renderCurrentView();
+  }
+
+  function renderCurrentView() {
+    if (currentView === "dashboard") renderDashboard();
+    else if (currentView === "daily") renderDailyView();
+    else if (currentView === "review") renderReviewView();
+    else if (currentView === "mistakes") renderMistakesView();
+  }
+
+  // Event listeners
+  document.querySelectorAll(".nav-item, .mobile-nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  document.querySelectorAll(".modal-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      activeModalTab = tab.dataset.tab;
+      renderModalTab();
+    });
+  });
+
+  closeModalBtn.addEventListener("click", () => lessonModal.classList.add("hidden"));
+  lessonModal.addEventListener("click", (e) => {
+    if (e.target === lessonModal) lessonModal.classList.add("hidden");
+  });
+
+  togglePhoneticsBtn.addEventListener("click", () => {
+    state.showPhonetics = !state.showPhonetics;
+    SRS.save(state);
+    applyThemeAndPhonetics();
+  });
+
+  themeToggleBtn.addEventListener("click", () => {
+    state.theme = state.theme === "light" ? "dark" : "light";
+    SRS.save(state);
+    applyThemeAndPhonetics();
+  });
+
+  document.querySelectorAll(".speed-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".speed-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      Audio.setRate(btn.dataset.speed);
+    });
+  });
+
+  // Init
+  applyThemeAndPhonetics();
+  renderLangSwitcher();
+  updateStatsUI();
+  renderCurrentView();
+})();
