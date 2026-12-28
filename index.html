@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LingoFlow" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>LingoFlow 語流 — 多語言漸進式學習平台</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-logo">語</span>
+          <div>
+            <div class="brand-name">LingoFlow 語流</div>
+            <div class="brand-tag">5 級漸進 · 每日更新 · 基礎與實用兼備</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="lang-switcher" id="langSwitcher" aria-label="選擇學習語言"></div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="stat-pill" title="連續學習天數">
+          <span class="stat-icon">🔥</span>
+          <span id="streakCount">1</span> 天
+        </div>
+        <div class="stat-pill" title="今日經驗值">
+          <span class="stat-icon">⚡</span>
+          <span id="dailyXp">0</span> / <span id="dailyGoal">50</span> XP
+        </div>
+        <button class="icon-btn" id="togglePhoneticsBtn" title="切換拼音/發音提示">
+          <span id="phoneticsIcon">🔤</span> 拼音: <span id="phoneticsState">開</span>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="切換深色/淺色主題">🌙</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="main-layout">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <nav class="nav-menu">
+          <button class="nav-item active" data-view="dashboard">
+            <span>🧭</span> 學習路線圖 (5 級)
+          </button>
+          <button class="nav-item" data-view="daily">
+            <span>📅</span> 每日 / 每週更新
+            <span class="badge badge-new" id="dailyBadge">NEW</span>
+          </button>
+          <button class="nav-item" data-view="review">
+            <span>🧠</span> 記憶複習 (SRS)
+            <span class="badge" id="dueCountBadge">0</span>
+          </button>
+          <button class="nav-item" data-view="mistakes">
+            <span>📌</span> 錯題本與收藏
+            <span class="badge" id="mistakeCountBadge">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">今日學習目標</div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="dailyGoalBar" style="width: 0%"></div>
+          </div>
+          <div class="sidebar-card-sub" id="dailyGoalText">再獲得 50 XP 即可完成今日目標</div>
+        </div>
+
+        <div class="sidebar-card">
+          <div class="sidebar-card-title">語音朗讀設定</div>
+          <div class="speed-control">
+            <button class="speed-btn active" data-speed="1.0">1.0x 正常</button>
+            <button class="speed-btn" data-speed="0.7">0.7x 慢速</button>
+          </div>
+          <div class="sidebar-card-sub">點擊任何單字或對話即可發音</div>
+        </div>
+      </aside>
+
+      <!-- Content Area -->
+      <main class="content-area" id="contentArea">
+        <!-- Dynamic views rendered here -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Lesson / Quiz Modal -->
+  <div class="modal-backdrop hidden" id="lessonModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="modal-level-tag" id="modalLevelTag">Level 1</span>
+          <h2 id="modalTitle">課程標題</h2>
+        </div>
+        <button class="close-btn" id="closeModalBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-tabs" id="modalTabs">
+        <button class="modal-tab active" data-tab="vocab">1. 核心詞彙與文法 (基礎)</button>
+        <button class="modal-tab" data-tab="dialogue">2. 情境對話 (實用)</button>
+        <button class="modal-tab" data-tab="quiz">3. 實戰測驗</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation (Native App Feel) -->
+  <nav class="mobile-bottom-nav" aria-label="手機版導覽列">
+    <button class="mobile-nav-item active" data-view="dashboard">
+      <span class="mobile-nav-icon">🧭</span>
+      <span>路線</span>
+    </button>
+    <button class="mobile-nav-item" data-view="daily">
+      <span class="mobile-nav-icon">📅</span>
+      <span>每日更新</span>
+    </button>
+    <button class="mobile-nav-item" data-view="review">
+      <span class="mobile-nav-icon">🧠</span>
+      <span>複習 <span class="mobile-badge" id="dueCountBadgeMobile">0</span></span>
+    </button>
+    <button class="mobile-nav-item" data-view="mistakes">
+      <span class="mobile-nav-icon">📌</span>
+      <span>錯題 <span class="mobile-badge" id="mistakeCountBadgeMobile">0</span></span>
+    </button>
+  </nav>
+
+  <script defer src="data/curriculum.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/srs.js"></script>
+  <script defer src="js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
