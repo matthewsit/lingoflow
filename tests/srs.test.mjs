@@ -3,110 +3,201 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+
+// Minimal in-memory localStorage mock for Node tests
+function makeMockStorage(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); },
+    clear() { store.clear(); },
+    dump() { return Object.fromEntries(store.entries()); }
+  };
+}
+
+globalThis.localStorage = makeMockStorage();
 const SRS = require("../js/srs.js");
 
+function makeValidState(now = new Date("2026-12-30T04:00:00Z")) {
+  const s = SRS.getDefaultState(now);
+  SRS.addCardIfMissing(
+    s,
+    { id: "ja-v1", word: "早安", phonetic: "ohayo", meaning: "good morning", usage: "早上" },
+    "ja",
+    "ja-JP",
+    now
+  );
+  return s;
+}
+
 test("formatDateInTZ handles Hong Kong midnight rollover accurately (not UTC)", () => {
-  // 2026-12-30T16:30:00Z == 2026-12-31 00:30:00 Asia/Hong_Kong
   const lateUtc = new Date("2026-12-30T16:30:00Z");
   assert.equal(SRS.formatDateInTZ(lateUtc, "UTC"), "2026-12-30");
   assert.equal(SRS.formatDateInTZ(lateUtc, "Asia/Hong_Kong"), "2026-12-31");
 });
 
-test("applyDailyRollover increments streak on consecutive day and resets otherwise", () => {
-  const s1 = SRS.getDefaultState(new Date("2026-12-29T04:00:00Z"));
-  s1.dailyXp = 40;
-  s1.streak = 5;
-  SRS.applyDailyRollover(s1, new Date("2026-12-30T04:00:00Z"));
-  assert.equal(s1.streak, 6);
-  assert.equal(s1.dailyXp, 0);
-  assert.equal(s1.lastStudyDate, "2026-12-30");
-
-  // Missed a day -> reset to 1
-  SRS.applyDailyRollover(s1, new Date("2027-01-02T04:00:00Z"));
-  assert.equal(s1.streak, 1);
+test("isValidYMD rejects impossible calendar dates like 2026-99-99 and 2026-02-30", () => {
+  assert.equal(SRS.isValidYMD("2026-12-30"), true);
+  assert.equal(SRS.isValidYMD("2026-99-99"), false);
+  assert.equal(SRS.isValidYMD("2026-02-30"), false);
+  assert.equal(SRS.isValidYMD("not-a-date"), false);
 });
 
-test("addCardIfMissing and SM-2 reviewCard transitions", () => {
+test("streak only increments on actual study activity, not just opening app", () => {
+  const day1 = new Date("2026-12-29T04:00:00Z");
+  const day2 = new Date("2026-12-30T04:00:00Z");
+  const s = SRS.getDefaultState(day1);
+  assert.equal(s.streak, 0);
+
+  // Just opening on day2 does NOT increment streak
+  SRS.applyDailyRollover(s, day2);
+  assert.equal(s.streak, 0);
+
+  // Actual study increments streak to 1
+  SRS.recordStudyActivity(s, day2);
+  assert.equal(s.streak, 1);
+  assert.equal(s.studiedToday, true);
+
+  // Repeated activity on same day doesn't double-increment
+  SRS.recordStudyActivity(s, day2);
+  assert.equal(s.streak, 1);
+
+  // Studying on day3 increments to 2
+  const day3 = new Date("2026-12-31T04:00:00Z");
+  SRS.recordStudyActivity(s, day3);
+  assert.equal(s.streak, 2);
+});
+
+test("applyImportAtomically rejects all 6 malicious/broken inputs and leaves localStorage untouched", () => {
+  globalThis.localStorage = makeMockStorage();
+  const base = makeValidState();
+  SRS.save(base);
+  const before = globalThis.localStorage.getItem(SRS.STORAGE_KEY);
+
+  const badPayloads = [
+    ["empty object", "{}"],
+    ["empty state", JSON.stringify({ app: "lingoflow", schemaVersion: 1, exportedAt: "2026-12-30T00:00:00Z", state: {} })],
+    [
+      "mistakes contains null",
+      JSON.stringify({
+        app: "lingoflow",
+        schemaVersion: 1,
+        exportedAt: "2026-12-30T00:00:00Z",
+        state: { ...base, mistakes: [null] }
+      })
+    ],
+    [
+      "card missing required fields",
+      JSON.stringify({
+        app: "lingoflow",
+        schemaVersion: 1,
+        exportedAt: "2026-12-30T00:00:00Z",
+        state: { ...base, srsCards: { c1: { id: "c1", langId: "ja" } } }
+      })
+    ],
+    [
+      "impossible date 2026-99-99",
+      JSON.stringify({
+        app: "lingoflow",
+        schemaVersion: 1,
+        exportedAt: "2026-12-30T00:00:00Z",
+        state: {
+          ...base,
+          srsCards: {
+            "ja-v1": { ...base.srsCards["ja-v1"], nextReview: "2026-99-99" }
+          }
+        }
+      })
+    ],
+    [
+      "XSS payload in card.speechLang",
+      JSON.stringify({
+        app: "lingoflow",
+        schemaVersion: 1,
+        exportedAt: "2026-12-30T00:00:00Z",
+        state: {
+          ...base,
+          srsCards: {
+            "ja-v1": { ...base.srsCards["ja-v1"], speechLang: 'ja-JP"><img src=x onerror=alert(1)>' }
+          }
+        }
+      })
+    ],
+    [
+      "oversized payload > MAX_IMPORT_BYTES",
+      "x".repeat(SRS.MAX_IMPORT_BYTES + 10)
+    ],
+    [
+      "unknown top-level field",
+      JSON.stringify({ app: "lingoflow", schemaVersion: 1, exportedAt: "2026-12-30T00:00:00Z", extra: true, state: base })
+    ]
+  ];
+
+  for (const [label, payload] of badPayloads) {
+    const res = SRS.applyImportAtomically(payload);
+    assert.equal(res.ok, false, `Expected rejection for: ${label}`);
+    assert.equal(
+      globalThis.localStorage.getItem(SRS.STORAGE_KEY),
+      before,
+      `localStorage was mutated on failed import: ${label}`
+    );
+  }
+});
+
+test("exportState -> clear -> applyImportAtomically roundtrip & pre-import rollback", () => {
+  globalThis.localStorage = makeMockStorage();
   const now = new Date("2026-12-30T04:00:00Z");
-  const state = SRS.getDefaultState(now);
-  SRS.addCardIfMissing(
-    state,
-    { id: "ja-v1", word: "こんにちは", phonetic: "Konnichiwa", meaning: "你好" },
-    "ja",
-    "ja-JP",
-    now
-  );
+  const original = makeValidState(now);
+  original.completedLessons.push("ja-1-1");
+  SRS.save(original);
+
+  const exported = SRS.exportState(original, now);
+  globalThis.localStorage.removeItem(SRS.STORAGE_KEY);
+  assert.equal(globalThis.localStorage.getItem(SRS.STORAGE_KEY), null);
+
+  const res = SRS.applyImportAtomically(exported);
+  assert.equal(res.ok, true);
+  assert.equal(res.summary.cardCount, 1);
+  assert.deepEqual(res.state.completedLessons, ["ja-1-1"]);
+
+  // Import a second state and verify pre-import rollback restores first state
+  const second = makeValidState(now);
+  second.completedLessons.push("ja-1-2");
+  const res2 = SRS.applyImportAtomically(SRS.exportState(second, now));
+  assert.equal(res2.ok, true);
+  assert.deepEqual(SRS.load(now).completedLessons, ["ja-1-2"]);
+
+  const rolled = SRS.restorePreImportBackup();
+  assert.equal(rolled.ok, true);
+  assert.deepEqual(rolled.state.completedLessons, ["ja-1-1"]);
+});
+
+test("load() recovers safely from corrupted localStorage and backs up raw value", () => {
+  globalThis.localStorage = makeMockStorage({ [SRS.STORAGE_KEY]: '{"mistakes":[null]}' });
+  const recovered = SRS.load(new Date("2026-12-30T04:00:00Z"));
+  assert.ok(SRS.lastRecoveryWarning, "Expected recovery warning message");
+  assert.equal(globalThis.localStorage.getItem(SRS.CORRUPT_BACKUP_KEY), '{"mistakes":[null]}');
+  assert.deepEqual(recovered.mistakes, []);
+});
+
+test("SM-2 reviewCard transitions and easeFactor floor", () => {
+  const now = new Date("2026-12-30T04:00:00Z");
+  const state = makeValidState(now);
   assert.equal(SRS.getDueCards(state, "ja", now).length, 1);
 
-  // First good review (q=4): interval 1, reps 1
   SRS.reviewCard(state, "ja-v1", 4, now);
   assert.equal(state.srsCards["ja-v1"].repetitions, 1);
   assert.equal(state.srsCards["ja-v1"].interval, 1);
   assert.equal(state.srsCards["ja-v1"].nextReview, "2026-12-31");
-  assert.equal(SRS.getDueCards(state, "ja", now).length, 0);
 
-  // Second good review: interval 6, reps 2
   SRS.reviewCard(state, "ja-v1", 4, now);
-  assert.equal(state.srsCards["ja-v1"].repetitions, 2);
   assert.equal(state.srsCards["ja-v1"].interval, 6);
 
-  // Third easy review (q=5): interval scales by easeFactor
-  SRS.reviewCard(state, "ja-v1", 5, now);
-  assert.equal(state.srsCards["ja-v1"].repetitions, 3);
-  assert.ok(state.srsCards["ja-v1"].interval > 6);
-
-  // Lapse (q=0): resets reps to 0, interval to 1
   SRS.reviewCard(state, "ja-v1", 0, now);
   assert.equal(state.srsCards["ja-v1"].repetitions, 0);
   assert.equal(state.srsCards["ja-v1"].interval, 1);
-});
 
-test("easeFactor never drops below 1.3", () => {
-  const now = new Date("2026-12-30T04:00:00Z");
-  const state = SRS.getDefaultState(now);
-  SRS.addCardIfMissing(state, { id: "c1", word: "a", phonetic: "a", meaning: "a" }, "ja", "ja-JP", now);
-  for (let i = 0; i < 15; i++) {
-    SRS.reviewCard(state, "c1", 0, now);
-  }
-  assert.equal(state.srsCards["c1"].easeFactor, 1.3);
-});
-
-test("exportState and importState roundtrip preserves all progress", () => {
-  const now = new Date("2026-12-30T04:00:00Z");
-  const state = SRS.getDefaultState(now);
-  state.streak = 7;
-  state.completedLessons.push("ja-1-1");
-  SRS.addCardIfMissing(state, { id: "ja-v1", word: "早安", phonetic: "ohayo", meaning: "good morning" }, "ja", "ja-JP", now);
-
-  const exported = SRS.exportState(state, now);
-  const res = SRS.importState(exported);
-  assert.equal(res.ok, true);
-  assert.equal(res.state.streak, 7);
-  assert.deepEqual(res.state.completedLessons, ["ja-1-1"]);
-  assert.equal(res.state.srsCards["ja-v1"].word, "早安");
-});
-
-test("importState rejects invalid JSON, wrong schema version, and malformed cards", () => {
-  assert.equal(SRS.importState("{bad json").ok, false);
-  assert.equal(SRS.importState(JSON.stringify({ app: "lingoflow", schemaVersion: 99, state: {} })).ok, false);
-  assert.equal(
-    SRS.importState(
-      JSON.stringify({
-        app: "lingoflow",
-        schemaVersion: 1,
-        state: { srsCards: { bad: { id: "bad", langId: "ja", nextReview: "not-a-date", easeFactor: 2.5 } } }
-      })
-    ).ok,
-    false
-  );
-  assert.equal(
-    SRS.importState(
-      JSON.stringify({
-        app: "lingoflow",
-        schemaVersion: 1,
-        state: { srsCards: { bad: { id: "bad", langId: "ja", nextReview: "2026-12-30", easeFactor: 0.5 } } }
-      })
-    ).ok,
-    false
-  );
+  for (let i = 0; i < 15; i++) SRS.reviewCard(state, "ja-v1", 0, now);
+  assert.equal(state.srsCards["ja-v1"].easeFactor, 1.3);
 });

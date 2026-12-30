@@ -47,6 +47,7 @@
   }
 
   function addXp(amount) {
+    SRS.recordStudyActivity(state);
     state.dailyXp += amount;
     SRS.save(state);
     updateStatsUI();
@@ -135,9 +136,9 @@
     langSwitcher.innerHTML = Data.languages
       .map(
         (lang) => `
-        <button class="lang-btn ${lang.id === state.activeLang ? "active" : ""}" data-lang="${lang.id}">
-          <span>${lang.flag}</span>
-          <span>${lang.name}</span>
+        <button class="lang-btn ${lang.id === state.activeLang ? "active" : ""}" data-lang="${esc(lang.id)}">
+          <span>${esc(lang.flag)}</span>
+          <span>${esc(lang.name)}</span>
         </button>
       `
       )
@@ -258,15 +259,15 @@
                   (item, idx) => `
                 <div class="vocab-card" data-pronounce-wrap>
                   <div class="vocab-top">
-                    <span class="vocab-word">${item.word}</span>
+                    <span class="vocab-word">${esc(item.word)}</span>
                     <div class="audio-actions">
-                      <button class="speak-btn feed-speak" data-text="${encodeURIComponent(item.word)}" data-speech="${lang.speechLang}" title="朗讀發音">🔊</button>
-                      <button class="mic-btn" data-text="${encodeURIComponent(item.word)}" data-speech="${lang.speechLang}" title="跟讀檢測">🎙️ 跟讀</button>
+                      <button class="speak-btn feed-speak" data-text="${encodeURIComponent(item.word)}" data-speech="${esc(lang.speechLang)}" title="朗讀發音">🔊</button>
+                      <button class="mic-btn" data-text="${encodeURIComponent(item.word)}" data-speech="${esc(lang.speechLang)}" title="跟讀檢測">🎙️ 跟讀</button>
                     </div>
                   </div>
-                  <div class="vocab-phonetic">${item.phonetic}</div>
-                  <div class="vocab-meaning">${item.meaning}</div>
-                  <div class="vocab-usage">${item.note}</div>
+                  <div class="vocab-phonetic">${esc(item.phonetic)}</div>
+                  <div class="vocab-meaning">${esc(item.meaning)}</div>
+                  <div class="vocab-usage">${esc(item.note)}</div>
                   <div class="pronunciation-result" style="display:none;"></div>
                   <button class="btn btn-outline add-feed-srs" data-pack="${pack.weekId}" data-idx="${idx}" style="margin-top:6px; padding:6px 10px; font-size:12px;">
                     ＋ 加入 SRS 記憶複習
@@ -351,7 +352,7 @@
         <div class="vocab-phonetic" style="margin-bottom: 10px;">${esc(card.phonetic)}</div>
         <div style="display:flex; gap:8px; justify-content:center; margin-bottom:14px; flex-wrap:wrap;">
           <button class="btn btn-outline" id="srsSpeakBtn">🔊 聆聽發音</button>
-          <button class="mic-btn" data-text="${encodeURIComponent(card.word)}" data-speech="${card.speechLang}" style="height:auto; padding:10px 14px; font-size:14px;">🎙️ 跟讀檢測</button>
+          <button class="mic-btn" data-text="${encodeURIComponent(card.word)}" data-speech="${esc(SRS.isValidSpeechLang(card.speechLang) ? card.speechLang : "en-US")}" style="height:auto; padding:10px 14px; font-size:14px;">🎙️ 跟讀檢測</button>
         </div>
         <div class="pronunciation-result" style="display:none; margin-bottom:14px;"></div>
 
@@ -439,7 +440,7 @@
           </div>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <button class="btn btn-primary" id="exportProgressBtn">匯出 JSON 備份</button>
+          <button class="btn btn-primary" id="exportProgressBtn">匯出 JSON 備份</button><button class="btn btn-outline" id="rollbackImportBtn">還原匯入前備份</button>
           <label class="btn btn-outline" style="cursor:pointer;">
             匯入 JSON 還原
             <input type="file" id="importProgressInput" accept=".json,application/json" style="display:none;" />
@@ -467,25 +468,62 @@
       });
     }
 
+    const rollbackBtn = document.getElementById("rollbackImportBtn");
+    if (rollbackBtn) {
+      rollbackBtn.addEventListener("click", () => {
+        if (!window.confirm("確定要還原匯入前的學習進度備份嗎？")) return;
+        const r = SRS.restorePreImportBackup();
+        if (!r.ok) {
+          if (statusMsg) statusMsg.textContent = `❌ ${r.error}`;
+          return;
+        }
+        state = r.state;
+        applyThemeAndPhonetics();
+        renderLangSwitcher();
+        updateStatsUI();
+        renderMistakesView();
+        const newStatus = document.getElementById("backupStatusMsg");
+        if (newStatus) newStatus.textContent = "✅ 已還原匯入前備份。";
+      });
+    }
+
     if (importInput) {
       importInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
+        if (file.size > SRS.MAX_IMPORT_BYTES) {
+          if (statusMsg) statusMsg.textContent = `❌ 匯入失敗：檔案超過上限（${SRS.MAX_IMPORT_BYTES / 1024 / 1024} MB）。`;
+          importInput.value = "";
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
-          const result = SRS.importState(String(reader.result || ""));
+          const raw = String(reader.result || "");
+          const preview = SRS.importState(raw);
+          if (!preview.ok) {
+            if (statusMsg) statusMsg.textContent = `❌ 匯入失敗：${preview.error}`;
+            return;
+          }
+          const sum = preview.summary;
+          const ok = window.confirm(
+            `備份摘要：\n- Schema 版本：v${sum.schemaVersion}\n- 匯出時間：${sum.exportedAt}\n- 單字卡數量：${sum.cardCount}\n- 已完成課程：${sum.completedLessonsCount}\n- 錯題數量：${sum.mistakeCount}\n\n確定覆蓋現有進度？（系統會自動保留匯入前備份可還原）`
+          );
+          if (!ok) {
+            if (statusMsg) statusMsg.textContent = "已取消匯入，原有進度未受影響。";
+            return;
+          }
+          const result = SRS.applyImportAtomically(raw);
           if (!result.ok) {
             if (statusMsg) statusMsg.textContent = `❌ 匯入失敗：${result.error}`;
             return;
           }
           state = result.state;
-          SRS.save(state);
           applyThemeAndPhonetics();
           renderLangSwitcher();
           updateStatsUI();
           renderMistakesView();
           const newStatus = document.getElementById("backupStatusMsg");
-          if (newStatus) newStatus.textContent = "✅ 已成功還原學習進度！";
+          if (newStatus) newStatus.textContent = "✅ 已成功還原學習進度（已保留匯入前備份）。";
         };
         reader.readAsText(file, "utf-8");
         importInput.value = "";
@@ -540,15 +578,15 @@
               (v) => `
             <div class="vocab-card" data-pronounce-wrap>
               <div class="vocab-top">
-                <span class="vocab-word">${v.word}</span>
+                <span class="vocab-word">${esc(v.word)}</span>
                 <div class="audio-actions">
                   <button class="speak-btn modal-speak" data-text="${encodeURIComponent(v.word)}" title="朗讀發音">🔊</button>
                   <button class="mic-btn" data-text="${encodeURIComponent(v.word)}" title="跟讀檢測">🎙️ 跟讀</button>
                 </div>
               </div>
-              <div class="vocab-phonetic">${v.phonetic}</div>
-              <div class="vocab-meaning">${v.meaning}</div>
-              <div class="vocab-usage">${v.usage}</div>
+              <div class="vocab-phonetic">${esc(v.phonetic)}</div>
+              <div class="vocab-meaning">${esc(v.meaning)}</div>
+              <div class="vocab-usage">${esc(v.usage)}</div>
               <div class="pronunciation-result" style="display:none;"></div>
             </div>
           `
@@ -565,10 +603,10 @@
             <div class="dialogue-line" data-pronounce-wrap style="flex-direction:column;">
               <div style="display:flex; justify-content:space-between; width:100%; align-items:flex-start; gap:12px;">
                 <div>
-                  <div class="dialogue-speaker">${d.speaker}</div>
-                  <div class="dialogue-native">${d.native}</div>
-                  <div class="dialogue-phonetic">${d.phonetic}</div>
-                  <div class="dialogue-zh">${d.zh}</div>
+                  <div class="dialogue-speaker">${esc(d.speaker)}</div>
+                  <div class="dialogue-native">${esc(d.native)}</div>
+                  <div class="dialogue-phonetic">${esc(d.phonetic)}</div>
+                  <div class="dialogue-zh">${esc(d.zh)}</div>
                 </div>
                 <div class="audio-actions">
                   <button class="speak-btn modal-speak" data-text="${encodeURIComponent(d.native)}" title="朗讀對話">🔊</button>
@@ -708,4 +746,5 @@
   renderLangSwitcher();
   updateStatsUI();
   renderCurrentView();
+  if (SRS.lastRecoveryWarning) { window.alert(SRS.lastRecoveryWarning); }
 })();
