@@ -634,6 +634,322 @@ window.LingoFlowData = {
           ]
         }
       ]
+    },
+    {
+      id: "la",
+      name: "Latina",
+      flag: "🏛️",
+      speechLang: "it-IT",
+      subtitle: "從古典發音、格位變化到哲學與修辭經典的 5 級拉丁文路線",
+      levels: [
+        {
+          level: 1,
+          code: "Lv.1",
+          title: "入門基礎 · Foundations",
+          cefr: "Pre-A1",
+          desc: "掌握古典/教會拉丁發音、基本問候與不規則動詞「esse」(是) 的現在式。",
+          lessons: [
+            {
+              id: "la-1-1",
+              title: "羅馬問候與自我介紹",
+              focus: ["基礎發音", "Sum 動詞"],
+              grammar: {
+                title: "「Sum / Es / Est」(我是 / 你是 / 他是)",
+                note: "拉丁文動詞字尾已包含人稱，因此主詞代名詞 ego (我) 常可省略。例如「Sum Marcus」即「我是馬可」。"
+              },
+              vocab: [
+                { id: "la-v1", word: "Salvē!", phonetic: "Sal-wē (單數) / Salvēte (複數)", meaning: "你好！ / 願你健康！", usage: "最經典的拉丁文日常問候" },
+                { id: "la-v2", word: "Valē!", phonetic: "Wa-lē", meaning: "再見！ / 保重！", usage: "道別或書信結尾常用" },
+                { id: "la-v3", word: "Grātiās tibi agō", phonetic: "Grā-ti-ās ti-bi a-gō", meaning: "非常感謝你", usage: "正式且道地的致謝表達" },
+                { id: "la-v4", word: "Mihi nōmen est ~", phonetic: "Mi-hi nō-men est ~", meaning: "我的名字是〜", usage: "自我介紹核心句型" }
+              ],
+              dialogue: [
+                { speaker: "Marcus", native: "Salvē! Quid agis?", phonetic: "Sal-wē! Kwid a-gis?", zh: "你好！最近怎麼樣？" },
+                { speaker: "Livia", native: "Bene, grātiās tibi agō. Et tū?", phonetic: "Be-ne, grā-ti-ās ti-bi a-gō. Et tū?", zh: "很好，謝謝你。你呢？" }
+              ],
+              quiz: [
+                { q: "在拉丁文中，對一位朋友說「你好」應使用哪個詞？", options: ["Salvē!", "Valē!", "Bene!"], answer: 0 },
+                { q: "「我的名字是 Livia」最自然的拉丁文表達是？", options: ["Mihi nōmen est Livia", "Valē Livia", "Grātiās Livia"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 2,
+          code: "Lv.2",
+          title: "日常生存 · Survival",
+          cefr: "A1",
+          desc: "認識名詞第一、二變格法（主格與受格）及羅馬市集購物用語。",
+          lessons: [
+            {
+              id: "la-2-1",
+              title: "市集問價與主格／受格入門",
+              focus: ["格位變化", "實用購物"],
+              grammar: {
+                title: "「主格 (-a / -us)」vs「受格 (-am / -um)」",
+                note: "拉丁文靠名詞字尾分辨主詞與受詞：「Pānem volō」(我想要麵包)，pānem 是受格，動詞 volō 常放句尾。"
+              },
+              vocab: [
+                { id: "la-v5", word: "Quantum cōnstat?", phonetic: "Kwan-tum kōns-tat?", meaning: "這個多少錢？", usage: "市集詢價核心句" },
+                { id: "la-v6", word: "Aquam, quaesō", phonetic: "A-kwam, kwai-sō", meaning: "請給我水", usage: "quaesō 相當於「麻煩請 / please」" },
+                { id: "la-v7", word: "Pānis et vīnum", phonetic: "Pā-nis et wī-num", meaning: "麵包與葡萄酒", usage: "古羅馬餐桌基本飲食" }
+              ],
+              dialogue: [
+                { speaker: "買家", native: "Salvē! Quantum cōnstat hic pānis?", phonetic: "Sal-wē! Kwan-tum kōns-tat hik pā-nis?", zh: "你好！這個麵包多少錢？" },
+                { speaker: "攤販", native: "Ūnum dēnārium cōnstat.", phonetic: "Ū-num dē-nā-ri-um kōns-tat.", zh: "一個銀幣（第納里烏斯）。" }
+              ],
+              quiz: [
+                { q: "拉丁文中禮貌地說「請 / 拜託（please）」是哪個字？", options: ["Quaesō", "Valē", "Et"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 3,
+          code: "Lv.3",
+          title: "生活溝通 · Conversational",
+          cefr: "A2",
+          desc: "學習羅馬書信格式、過去完成體與日常活動動詞變化。",
+          lessons: [
+            {
+              id: "la-3-1",
+              title: "羅馬書信開場與日常行程",
+              focus: ["書信禮儀", "完成時態"],
+              grammar: {
+                title: "經典羅馬書信開頭「S.V.B.E.E.V.」",
+                note: "西塞羅等羅馬作家寫信常寫 S.V.B.E.E.V. (Sī valēs, bene est; ego valeō)，意為「若你安好，便一切都好；我也安好」。"
+              },
+              vocab: [
+                { id: "la-v8", word: "Hodiē", phonetic: "Ho-di-ē", meaning: "今天", usage: "時間副詞" },
+                { id: "la-v9", word: "Ad forum eō", phonetic: "Ad fo-rum e-ō", meaning: "我去廣場（市集中心）", usage: "eō 表示「我去」" },
+                { id: "la-v10", word: "Librum lēgī", phonetic: "Li-brum lē-gī", meaning: "我讀了一本書", usage: "完成時態範例" }
+              ],
+              dialogue: [
+                { speaker: "友人", native: "Quō vādis hodiē?", phonetic: "Kwō wā-dis ho-di-ē?", zh: "你今天要去哪裡？" },
+                { speaker: "你", native: "Ad forum eō ut amīcum videam.", phonetic: "Ad fo-rum e-ō ut a-mī-kum wi-de-am.", zh: "我去廣場見一位朋友。" }
+              ],
+              quiz: [
+                { q: "「你去哪裡？」的經典拉丁文問法是：", options: ["Quō vādis?", "Quantum cōnstat?", "Grātiās agō"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 4,
+          code: "Lv.4",
+          title: "進階表達 · Intermediate",
+          cefr: "B1",
+          desc: "理解拉丁名言警句、奪格獨立結構與哲學思辨表達。",
+          lessons: [
+            {
+              id: "la-4-1",
+              title: "經典名言背後的文法智慧",
+              focus: ["祈使語氣", "哲學格言"],
+              grammar: {
+                title: "「Carpe diem」(把握當下) 與祈使語氣",
+                note: "Carpe 原意是「採摘（果實）」，比喻趁時機成熟把握今天，是動詞 carpō 的單數祈使式。"
+              },
+              vocab: [
+                { id: "la-v11", word: "Carpe diem", phonetic: "Kar-pe di-em", meaning: "把握當下（採摘今日）", usage: "賀拉斯詩句，高頻文化用語" },
+                { id: "la-v12", word: "Cōgitō, ergō sum", phonetic: "Kō-gi-tō, er-gō sum", meaning: "我思，故我在", usage: "笛卡兒哲學名言" },
+                { id: "la-v13", word: "Per aspera ad astra", phonetic: "Per as-pe-ra ad as-tra", meaning: "循此苦旅，以達天際", usage: "逆境中奮鬥的座右銘" }
+              ],
+              dialogue: [
+                { speaker: "導師", native: "Nōlī timēre; per aspera ad astra.", phonetic: "Nō-lī ti-mē-re; per as-pe-ra ad as-tra.", zh: "不要害怕；歷經艱辛終將抵達星辰。" }
+              ],
+              quiz: [
+                { q: "「Per aspera ad astra」的意思是？", options: ["歷經艱辛，直達星辰", "我思故我在", "非常感謝你"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 5,
+          code: "Lv.5",
+          title: "流利實戰 · Fluent",
+          cefr: "B2+",
+          desc: "深入閱讀法律、醫學與西塞羅演說修辭，掌握虛擬語氣與複雜從句。",
+          lessons: [
+            {
+              id: "la-5-1",
+              title: "法律格言與修辭句構",
+              focus: ["法律拉丁文", "高階修辭"],
+              grammar: {
+                title: "「Audiātur et altera pars」(亦須聽取另一方之陳述)",
+                note: "Audiātur 是第三人稱被動虛擬語氣，表達「應當被聽取」，常見於羅馬法與現代法治原則。"
+              },
+              vocab: [
+                { id: "la-v14", word: "In dubiō prō reō", phonetic: "In du-bi-ō prō re-ō", meaning: "罪疑惟輕（有疑慮時有利於被告）", usage: "現代刑法核心原則" },
+                { id: "la-v15", word: "Pacta sunt servanda", phonetic: "Pak-ta sunt ser-wan-da", meaning: "契約必須嚴守", usage: "民法與國際法基石" },
+                { id: "la-v16", word: "Errāre hūmānum est", phonetic: "Er-rā-re hū-mā-num est", meaning: "人非聖賢，孰能無過", usage: "演說與文章常用修辭" }
+              ],
+              dialogue: [
+                { speaker: "法學家", native: "Pacta sunt servanda; ergō fidem servāre dēbēmus.", phonetic: "Pak-ta sunt ser-wan-da...", zh: "契約必須信守；因此我們應當恪守承諾。" }
+              ],
+              quiz: [
+                { q: "法律原則「契約必須嚴守」的拉丁文是？", options: ["Pacta sunt servanda", "Carpe diem", "Quō vādis"], answer: 0 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: "sa",
+      name: "संस्कृतम्",
+      flag: "🪷",
+      speechLang: "hi-IN",
+      subtitle: "從天城體發音、詞根變化到經典詩頌賞析的 5 級梵文路線",
+      levels: [
+        {
+          level: 1,
+          code: "Lv.1",
+          title: "入門基礎 · Foundations",
+          cefr: "Pre-A1",
+          desc: "認識天城體（Devanagari）與國際轉寫（IAST），學會基本問候與自我介紹。",
+          lessons: [
+            {
+              id: "sa-1-1",
+              title: "合十問候與自我介紹",
+              focus: ["天城體入門", "基礎問候"],
+              grammar: {
+                title: "「मम नाम ~ अस्ति」(我的名字是〜)",
+                note: "「अस्ति (asti)」是「是／存在」的第三人稱單數動詞，通常置於句尾；「नमस्ते (Namaste)」字面意為「向你內在的神性致敬」。"
+              },
+              vocab: [
+                { id: "sa-v1", word: "नमस्ते", phonetic: "Namaste", meaning: "你好 / 致敬", usage: "最通用且充滿敬意的問候" },
+                { id: "sa-v2", word: "धन्यवादः", phonetic: "Dhanyavādaḥ", meaning: "謝謝", usage: "結尾的 ḥ (Visarga) 發輕微的「ह/ha」氣音" },
+                { id: "sa-v3", word: "मम नाम", phonetic: "Mama nāma", meaning: "我的名字", usage: "自我介紹開頭必用" },
+                { id: "sa-v4", word: "अहम्", phonetic: "Aham", meaning: "我", usage: "第一人稱單數代名詞" }
+              ],
+              dialogue: [
+                { speaker: "Ananda", native: "नमस्ते! मम नाम आनन्दः अस्ति।", phonetic: "Namaste! Mama nāma Ānandaḥ asti.", zh: "你好！我的名字是阿難陀。" },
+                { speaker: "Priya", native: "नमस्ते! कथम् अस्ति भवान्?", phonetic: "Namaste! Katham asti bhavān?", zh: "你好！你近來好嗎？" }
+              ],
+              quiz: [
+                { q: "梵文中「謝謝」怎麼說？", options: ["धन्यवादः (Dhanyavādaḥ)", "नमस्ते (Namaste)", "अहम् (Aham)"], answer: 0 },
+                { q: "「मम नाम ~ अस्ति」的意思是：", options: ["我的名字是〜", "你要去哪裡？", "非常抱歉"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 2,
+          code: "Lv.2",
+          title: "日常生存 · Survival",
+          cefr: "A1",
+          desc: "學習日常問安、水與食物詞彙，以及「需要 / 想要」的基本表達。",
+          lessons: [
+            {
+              id: "sa-2-1",
+              title: "日常寒暄與基本需求",
+              focus: ["日常用語", "名詞單複數"],
+              grammar: {
+                title: "「कथम् अस्ति?」(好嗎？) 與「कुशलम्」(平安順遂)",
+                note: "回答別人問候時常說「सर्वं कुशलम् (Sarvaṁ kuśalam)」，意即「一切安好」。"
+              },
+              vocab: [
+                { id: "sa-v5", word: "सर्वं कुशलम्", phonetic: "Sarvaṁ kuśalam", meaning: "一切安好", usage: "回應問候的標準說法" },
+                { id: "sa-v6", word: "जलम्", phonetic: "Jalam", meaning: "水", usage: "生活必備基礎名詞（中性）" },
+                { id: "sa-v7", word: "कृपया", phonetic: "Kṛpayā", meaning: "請 / 麻煩您", usage: "請求時加在句首或句尾" }
+              ],
+              dialogue: [
+                { speaker: "旅人", native: "कृपया जलं ददातु।", phonetic: "Kṛpayā jalaṁ dadātu.", zh: "請給我一些水。" },
+                { speaker: "主人", native: "स्वीकरोतु, मित्रम्।", phonetic: "Svīkarotu, mitram.", zh: "請用，朋友。" }
+              ],
+              quiz: [
+                { q: "想禮貌說「請（please）」時，梵文是哪個詞？", options: ["कृपया (Kṛpayā)", "जलम् (Jalam)", "धन्यवादः (Dhanyavādaḥ)"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 3,
+          code: "Lv.3",
+          title: "生活溝通 · Conversational",
+          cefr: "A2",
+          desc: "掌握動詞詞根（Dhātu）概念、瑜伽與靜心常用詞彙及日常動作表達。",
+          lessons: [
+            {
+              id: "sa-3-1",
+              title: "詞根變化與身心修習詞彙",
+              focus: ["動詞詞根", "文化實用"],
+              grammar: {
+                title: "動詞現在式字尾「-मि (我) / -सि (你) / -ति (他)」",
+                note: "例如詞根 √गम् (gam，走)：गच्छामि (我去)、गच्छसि (你去)、गच्छति (他去)。"
+              },
+              vocab: [
+                { id: "sa-v8", word: "पठामि", phonetic: "Paṭhāmi", meaning: "我閱讀 / 我學習", usage: "詞根 √paṭh 加上第一人稱字尾 -āmi" },
+                { id: "sa-v9", word: "प्राणः", phonetic: "Prāṇaḥ", meaning: "生命氣息 / 呼吸", usage: "瑜伽與中醫氣功常借用概念" },
+                { id: "sa-v10", word: "शान्तिः", phonetic: "Śāntiḥ", meaning: "平靜 / 和平", usage: "冥想與祝福結束語" }
+              ],
+              dialogue: [
+                { speaker: "學生", native: "अहं प्रतिदिनं संस्कृतं पठामि।", phonetic: "Ahaṁ pratidinaṁ saṁskṛtaṁ paṭhāmi.", zh: "我每天都學習梵文。" }
+              ],
+              quiz: [
+                { q: "「पठामि (Paṭhāmi)」的字尾 -मि 表示主詞是：", options: ["我（第一人稱單數）", "你（第二人稱）", "他們（複數）"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 4,
+          code: "Lv.4",
+          title: "進階表達 · Intermediate",
+          cefr: "B1",
+          desc: "理解梵文核心「連聲規則（Sandhi）」與八大格位（Vibhakti）在句中的運作。",
+          lessons: [
+            {
+              id: "sa-4-1",
+              title: "連聲規則（Sandhi）與格言拆解",
+              focus: ["連聲規則", "經典格言"],
+              grammar: {
+                title: "什麼是 Sandhi（連聲）？",
+                note: "兩個相鄰的字在語音上自然融合，例如「सत्यम् + एव」連讀寫作「सत्यमेव」，讓誦讀如流水般順暢。"
+              },
+              vocab: [
+                { id: "sa-v11", word: "सत्यमेव जयते", phonetic: "Satyameva jayate", meaning: "唯有真理必勝", usage: "《蒙達卡奧義書》名句，印度國徽格言" },
+                { id: "sa-v12", word: "अहिंसा", phonetic: "Ahiṁsā", meaning: "不害 / 非暴力", usage: "a-（否定前綴）+ hiṁsā（傷害）" },
+                { id: "sa-v13", word: "करुणा", phonetic: "Karuṇā", meaning: "慈悲", usage: "佛教與印度哲學核心詞" }
+              ],
+              dialogue: [
+                { speaker: "智者", native: "अहिंसा परमो धर्मः।", phonetic: "Ahiṁsā paramo dharmaḥ.", zh: "不害（非暴力）是最高的準則。" }
+              ],
+              quiz: [
+                { q: "「सत्यमेव जयते (Satyameva jayate)」的意思是？", options: ["唯有真理必勝", "一切安好", "我每天學習梵文"], answer: 0 }
+              ]
+            }
+          ]
+        },
+        {
+          level: 5,
+          code: "Lv.5",
+          title: "流利實戰 · Fluent",
+          cefr: "B2+",
+          desc: "賞析複合詞（Samāsa）、古典詩頌（Śloka）與哲學經典原典。",
+          lessons: [
+            {
+              id: "sa-5-1",
+              title: "《奧義書》與古典詩頌賞析",
+              focus: ["複合詞", "原典賞析"],
+              grammar: {
+                title: "複合詞（Samāsa）的精煉美學",
+                note: "梵文善於將多個名詞組合成長複合詞，如「वसुधैव कुटुम्बकम्」(整個世界是一個大家庭)，一語道盡宏大視野。"
+              },
+              vocab: [
+                { id: "sa-v14", word: "वसुधैव कुटुम्बकम्", phonetic: "Vasudhaiva kuṭumbakam", meaning: "四海一家（世界本是一體家庭）", usage: "《大奧義書》經典名句" },
+                { id: "sa-v15", word: "तमसो मा ज्योतिर्गमय", phonetic: "Tamaso mā jyotirgamaya", meaning: "引領我從黑暗走向光明", usage: "《廣林奧義書》祈願頌" }
+              ],
+              dialogue: [
+                { speaker: "誦詩者", native: "असतो मा सद्गमय। तमसो मा ज्योतिर्गमय।", phonetic: "Asato mā sadgamaya. Tamaso mā jyotirgamaya.", zh: "引領我從虛幻走向真實；從黑暗走向光明。" }
+              ],
+              quiz: [
+                { q: "「वसुधैव कुटुम्बकम्」表達的核心思想是：", options: ["世界本為一家", "契約必須嚴守", "請給我一杯水"], answer: 0 }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
 
@@ -644,12 +960,14 @@ window.LingoFlowData = {
       date: "2026-12-29",
       badge: "本週最新",
       title: "跨年與新年派對實用表達特輯",
-      summary: "涵蓋 4 種語言的跨年祝福、派對寒暄與新年新希望表達，基礎與實用一次掌握。",
+      summary: "涵蓋 6 種語言的跨年祝福、派對寒暄與新年新希望表達，基礎與實用一次掌握。",
       items: [
         { langId: "ja", word: "よいお年を", phonetic: "Yoi otoshi o", meaning: "祝你過個好年（年底前用）", note: "12月31日前對同事朋友說；過了元旦則改說「あけましておめでとうございます」。" },
         { langId: "ko", word: "새해 복 많이 받으세요", phonetic: "Saehae bok mani badeuseyo", meaning: "新年快樂（祝新年多福）", note: "韓國新年最經典祝福語。" },
         { langId: "es", word: "¡Feliz Año Nuevo!", phonetic: "Fe-lis A-nyo Nue-vo", meaning: "新年快樂！", note: "注意 ñ 的鼻音發音。" },
-        { langId: "en", word: "New Year's resolution", phonetic: "/njuː jɪərz ˌrezəˈluːʃən/", meaning: "新年新希望 / 年度目標", note: "例：My New Year's resolution is to speak Japanese every day." }
+        { langId: "en", word: "New Year's resolution", phonetic: "/njuː jɪərz ˌrezəˈluːʃən/", meaning: "新年新希望 / 年度目標", note: "例：My New Year's resolution is to speak Japanese every day." },
+        { langId: "la", word: "Felicem Annum Novum!", phonetic: "Fē-lī-kem An-num No-wum!", meaning: "新年快樂！", note: "拉丁文祝賀新年順遂。" },
+        { langId: "sa", word: "नववर्षस्य शुभाशयाः", phonetic: "Navavarṣasya śubhāśayāḥ", meaning: "謹祝新年吉祥如意", note: "nava（新）+ varṣa（年）組合而成的祝福語。" }
       ]
     },
     {
@@ -678,7 +996,9 @@ window.LingoFlowData = {
       { langId: "ja", word: "リモートワーク", phonetic: "Rimōto wāku", meaning: "遠距辦公", note: "日本職場極常見外來語。" },
       { langId: "ko", word: "비대면 회의", phonetic: "Bidaemyeon hoeui", meaning: "線上/非面對面會議", note: "韓國遠距會議常用詞。" },
       { langId: "es", word: "Trabajo remoto", phonetic: "Tra-ba-jo re-mo-to", meaning: "遠距工作", note: "拉美與西班牙科技業常見。" },
-      { langId: "en", word: "Let's hop on a quick call", phonetic: "/lets hɒp ɒn ə kwɪk kɔːl/", meaning: "我們快速開個語音通話吧", note: "遠距團隊最常說的口語。" }
+      { langId: "en", word: "Let's hop on a quick call", phonetic: "/lets hɒp ɒn ə kwɪk kɔːl/", meaning: "我們快速開個語音通話吧", note: "遠距團隊最常說的口語。" },
+      { langId: "la", word: "Scientia potentia est", phonetic: "Ski-en-ti-a po-ten-ti-a est", meaning: "知識就是力量", note: "培根名言，科技與知識時代的經典拉丁文。" },
+      { langId: "sa", word: "विद्या ददाति विनयम्", phonetic: "Vidyā dadāti vinayam", meaning: "學識賦予人謙遜", note: "古典梵文名言：vidyā（知識／智慧）帶來品格修養。" }
     ]
   }
 };
