@@ -1,4 +1,4 @@
-const CACHE_NAME = "lingoflow-v4";
+const CACHE_NAME = "lingoflow-v5";
 const ASSETS = [
   "./",
   "./index.html",
