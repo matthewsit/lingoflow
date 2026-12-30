@@ -1,0 +1,48 @@
+name: Weekly Maintenance
+
+on:
+  schedule:
+    # Every Monday 09:00 HKT (01:00 UTC)
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Curriculum schema check
+        run: |
+          echo "## LingoFlow Weekly Maintenance Summary" >> "$GITHUB_STEP_SUMMARY"
+          OUT=$(node scripts/validate-curriculum.mjs data/curriculum.js 2>&1)
+          echo "$OUT"
+          echo "- Curriculum: \`$OUT\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: SRS unit tests
+        run: |
+          node --test tests/srs.test.mjs
+          echo "- SRS tests: passed" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: PWA & security hygiene check
+        run: |
+          node --check js/srs.js js/audio.js js/app.js sw.js
+          if grep -q "user-scalable=no" index.html; then
+            echo "ERROR: user-scalable=no found in index.html"
+            exit 1
+          fi
+          if ! grep -q "mobile-web-app-capable" index.html; then
+            echo "WARN: mobile-web-app-capable missing" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if ! grep -q "function esc" js/app.js; then
+            echo "ERROR: esc() helper missing in js/app.js"
+            exit 1
+          fi
+          echo "- PWA & escaping hygiene: passed" >> "$GITHUB_STEP_SUMMARY"
