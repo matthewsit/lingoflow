@@ -31,9 +31,12 @@ jobs:
           node --test tests/srs.test.mjs
           echo "- SRS tests: passed" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: PWA & security hygiene check
+      - name: PWA & security hygiene check (loop every JS file)
         run: |
-          node --check js/srs.js js/audio.js js/app.js sw.js
+          for f in js/srs.js js/audio.js js/app.js sw.js; do
+            echo "Checking syntax: $f"
+            node --check "$f"
+          done
           if grep -q "user-scalable=no" index.html; then
             echo "ERROR: user-scalable=no found in index.html"
             exit 1
@@ -43,6 +46,10 @@ jobs:
           fi
           if ! grep -q "function esc" js/app.js; then
             echo "ERROR: esc() helper missing in js/app.js"
+            exit 1
+          fi
+          if ! grep -q "networkRes.ok" sw.js; then
+            echo "ERROR: sw.js must check networkRes.ok before caching"
             exit 1
           fi
           echo "- PWA & escaping hygiene: passed" >> "$GITHUB_STEP_SUMMARY"
