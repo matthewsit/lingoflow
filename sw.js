@@ -1,4 +1,4 @@
-const CACHE_NAME = "lingoflow-v3";
+const CACHE_NAME = "lingoflow-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -27,15 +27,16 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Network-First: 連線時優先抓最新版本並更新快取，離線時才用快取
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return (
-        cached ||
-        fetch(event.request).then((response) => {
-          return response;
-        })
-      );
-    })
+    fetch(event.request)
+      .then((networkRes) => {
+        const resClone = networkRes.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, resClone));
+        return networkRes;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
