@@ -1,4 +1,4 @@
-const CACHE_NAME = "lingoflow-v6";
+const CACHE_NAME = "lingoflow-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -27,26 +27,30 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-First: 僅在 response.ok 時寫入快取（避免快取 404/5xx），離線 navigation 回退至 index.html
+// Network-First: 僅在 response.ok 時寫入快取（await cache.put），離線 navigation 回退至 index.html
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const req = event.request;
   event.respondWith(
-    fetch(req)
-      .then((networkRes) => {
+    (async () => {
+      try {
+        const networkRes = await fetch(req);
         if (networkRes && networkRes.ok && req.url.startsWith(self.location.origin)) {
-          const resClone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, resClone));
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(req, networkRes.clone());
+          } catch {}
         }
         return networkRes;
-      })
-      .catch(async () => {
+      } catch {
         const cached = await caches.match(req, { ignoreSearch: true });
         if (cached) return cached;
         if (req.mode === "navigate") {
-          return caches.match("./index.html");
+          const fallback = await caches.match("./index.html");
+          if (fallback) return fallback;
         }
         return new Response("Offline", { status: 503, statusText: "Service Unavailable" });
-      })
+      }
+    })()
   );
 });
