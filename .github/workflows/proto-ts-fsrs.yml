@@ -1,0 +1,99 @@
+name: Phase 2 Prototype - ts-fsrs vs SM-2
+
+on:
+  push:
+    branches: ["phase2/ts-fsrs-prototype"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare-ts-fsrs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned ts-fsrs@6.0.1 in isolated temp dir
+        run: |
+          mkdir -p /tmp/fsrs-proto
+          cd /tmp/fsrs-proto
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund ts-fsrs@6.0.1
+          echo "=== Bundle Size ==="
+          du -sh node_modules/ts-fsrs/dist
+          ls -lh node_modules/ts-fsrs/dist/index.*
+          gzip -c node_modules/ts-fsrs/dist/index.mjs | wc -c | awk '{print "index.mjs gzipped bytes: " $1}'
+
+      - name: Compare SM-2 vs FSRS on sample card sequence
+        run: |
+          cat > /tmp/fsrs-proto/compare.mjs <<'EOF'
+          import { createRequire } from "node:module";
+          import { fsrs, createEmptyCard, Rating } from "ts-fsrs";
+          const require = createRequire(import.meta.url);
+          const SM2 = require(process.cwd() + "/js/srs.js");
+
+          const start = new Date("2026-12-30T04:00:00Z");
+          const sm2State = SM2.getDefaultState(start);
+          SM2.addCardIfMissing(sm2State, { id: "c1", word: "こんにちは", phonetic: "Konnichiwa", meaning: "你好" }, "ja", "ja-JP", start);
+
+          const f = fsrs();
+          let fCard = createEmptyCard(start);
+          let fNow = new Date(start);
+
+          const seq = [
+            { label: "Good (1st)", sm2Q: 4, fsrsR: Rating.Good },
+            { label: "Good (2nd)", sm2Q: 4, fsrsR: Rating.Good },
+            { label: "Easy (3rd)", sm2Q: 5, fsrsR: Rating.Easy },
+            { label: "Again (lapse)", sm2Q: 0, fsrsR: Rating.Again },
+            { label: "Good (recovery)", sm2Q: 4, fsrsR: Rating.Good }
+          ];
+
+          console.log("| Step | SM-2 interval (d) | SM-2 nextReview | FSRS scheduled_days | FSRS due | FSRS stability |");
+          console.log("|---|---|---|---|---|---|");
+          for (const step of seq) {
+            SM2.reviewCard(sm2State, "c1", step.sm2Q, fNow);
+            const sm2c = sm2State.srsCards["c1"];
+            const out = f.repeat(fCard, fNow);
+            fCard = out[step.fsrsR].card;
+            const fDue = fCard.due.toISOString().slice(0, 10);
+            const fStab = fCard.stability ? fCard.stability.toFixed(2) : "-";
+            console.log(`| ${step.label} | ${sm2c.interval} | ${sm2c.nextReview} | ${fCard.scheduled_days} | ${fDue} | ${fStab} |`);
+            fNow = new Date(fCard.due.getTime());
+          }
+          EOF
+          NODE_PATH=/tmp/fsrs-proto/node_modules node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            const req = createRequire(import.meta.url);
+            const { fsrs, createEmptyCard, Rating } = await import('/tmp/fsrs-proto/node_modules/ts-fsrs/dist/index.mjs');
+            const SM2 = req(process.cwd() + '/js/srs.js');
+            const start = new Date('2026-12-30T04:00:00Z');
+            const sm2State = SM2.getDefaultState(start);
+            SM2.addCardIfMissing(sm2State, { id: 'c1', word: 'こんにちは', phonetic: 'Konnichiwa', meaning: '你好' }, 'ja', 'ja-JP', start);
+            const f = fsrs();
+            let fCard = createEmptyCard(start);
+            let fNow = new Date(start);
+            const seq = [
+              { label: 'Good (1st)', sm2Q: 4, fsrsR: Rating.Good },
+              { label: 'Good (2nd)', sm2Q: 4, fsrsR: Rating.Good },
+              { label: 'Easy (3rd)', sm2Q: 5, fsrsR: Rating.Easy },
+              { label: 'Again (lapse)', sm2Q: 0, fsrsR: Rating.Again },
+              { label: 'Good (recovery)', sm2Q: 4, fsrsR: Rating.Good }
+            ];
+            console.log('| Step | SM-2 interval (d) | SM-2 nextReview | FSRS scheduled_days | FSRS due | FSRS stability |');
+            console.log('|---|---|---|---|---|---|');
+            for (const step of seq) {
+              SM2.reviewCard(sm2State, 'c1', step.sm2Q, fNow);
+              const sm2c = sm2State.srsCards['c1'];
+              const out = f.repeat(fCard, fNow);
+              fCard = out[step.fsrsR].card;
+              const fDue = fCard.due.toISOString().slice(0, 10);
+              const fStab = fCard.stability ? fCard.stability.toFixed(2) : '-';
+              console.log('| ' + step.label + ' | ' + sm2c.interval + ' | ' + sm2c.nextReview + ' | ' + fCard.scheduled_days + ' | ' + fDue + ' | ' + fStab + ' |');
+              fNow = new Date(fCard.due.getTime());
+            }
+          "
