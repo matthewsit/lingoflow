@@ -174,9 +174,13 @@
     for (const req of required) {
       if (!(req in s)) return `state 缺少必要欄位 "${req}"。`;
     }
-    if (typeof s.activeLang !== "string" || !s.activeLang.trim()) return "activeLang 必須為非空字串。";
+    if (typeof s.activeLang !== "string" || !/^[a-z]{2,8}(?:-[a-z0-9]{1,8})?$/i.test(s.activeLang.trim())) {
+      return "activeLang 格式無效。";
+    }
     if (!Number.isInteger(s.streak) || s.streak < 0 || s.streak > MAX_STREAK) return `streak 必須為 0..${MAX_STREAK} 的整數。`;
     if (!isValidYMD(s.lastStudyDate)) return "lastStudyDate 必須為真實日期（YYYY-MM-DD）。";
+    const maxAllowedDate = addDaysYMD(formatDateInTZ(new Date(), DEFAULT_TIMEZONE), 1);
+    if (s.lastStudyDate > maxAllowedDate) return "lastStudyDate 不可為未來日期。";
     if (s.studiedToday !== undefined && typeof s.studiedToday !== "boolean") return "studiedToday 必須為布林值。";
     if (typeof s.dailyXp !== "number" || !Number.isFinite(s.dailyXp) || s.dailyXp < 0 || s.dailyXp > MAX_DAILY_XP) return `dailyXp 必須為 0..${MAX_DAILY_XP} 的有限數字。`;
     if (typeof s.dailyGoal !== "number" || !Number.isFinite(s.dailyGoal) || s.dailyGoal <= 0 || s.dailyGoal > MAX_DAILY_GOAL) return `dailyGoal 必須為 1..${MAX_DAILY_GOAL} 的有限數字。`;
@@ -273,12 +277,21 @@
       try {
         const parsed = JSON.parse(raw);
         if (!isPlainObject(parsed)) throw new Error("not an object");
-        // Backward-compat: legacy v1 stored state missing studiedToday
-        const candidate = { ...parsed };
+        // P1-5: 剝除未知欄位而非全盤清空使用者進度；補齊舊版缺少的 studiedToday / schemaVersion
+        const candidate = {};
+        for (const k of ALLOWED_STATE_KEYS) {
+          if (Object.prototype.hasOwnProperty.call(parsed, k)) {
+            candidate[k] = parsed[k];
+          }
+        }
         if (candidate.studiedToday === undefined) candidate.studiedToday = false;
         if (candidate.schemaVersion === undefined) candidate.schemaVersion = SCHEMA_VERSION;
         const err = validateStateObject(candidate);
         if (err) throw new Error(err);
+        // 若現無進度且有舊備份則清理過期備份
+        if (Object.keys(candidate.srsCards).length === 0 && candidate.completedLessons.length === 0) {
+          try { localStorage.removeItem(PRE_IMPORT_BACKUP_KEY); } catch {}
+        }
         return this.applyDailyRollover(candidate, now, timeZone);
       } catch (e) {
         try {
