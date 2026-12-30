@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -178,6 +178,58 @@ test("load() recovers safely from corrupted localStorage and backs up raw value"
   const recovered = SRS.load(new Date("2026-12-30T04:00:00Z"));
   assert.ok(SRS.lastRecoveryWarning, "Expected recovery warning message");
   assert.equal(globalThis.localStorage.getItem(SRS.CORRUPT_BACKUP_KEY), '{"mistakes":[null]}');
+});
+
+test("P0-2: applyImportAtomically rejects 1e9 upper-bound overflow values and boundary reviewCard does not throw", () => {
+  globalThis.localStorage = makeMockStorage();
+  const now = new Date("2026-12-30T04:00:00Z");
+  const base = makeValidState(now);
+  SRS.save(base);
+  const before = globalThis.localStorage.getItem(SRS.STORAGE_KEY);
+
+  const overflowPayloads = [
+    ["interval 1e9", { ...base, srsCards: { "ja-v1": { ...base.srsCards["ja-v1"], interval: 1e9 } } }],
+    ["easeFactor 1e9", { ...base, srsCards: { "ja-v1": { ...base.srsCards["ja-v1"], easeFactor: 1e9 } } }],
+    ["repetitions 1e9", { ...base, srsCards: { "ja-v1": { ...base.srsCards["ja-v1"], repetitions: 1e9 } } }],
+    ["streak 1e9", { ...base, streak: 1e9 }],
+    ["dailyXp 1e9", { ...base, dailyXp: 1e9 }]
+  ];
+
+  for (const [label, st] of overflowPayloads) {
+    const res = SRS.applyImportAtomically(JSON.stringify({ app: "lingoflow", schemaVersion: 1, exportedAt: "2026-12-30T00:00:00Z", state: st }));
+    assert.equal(res.ok, false, `Expected rejection for ${label}`);
+    assert.equal(globalThis.localStorage.getItem(SRS.STORAGE_KEY), before);
+  }
+
+  // Boundary values must review cleanly without RangeError
+  base.srsCards["ja-v1"].interval = 36500;
+  base.srsCards["ja-v1"].easeFactor = 10.0;
+  base.srsCards["ja-v1"].repetitions = 5;
+  assert.doesNotThrow(() => SRS.reviewCard(base, "ja-v1", 5, now));
+  assert.ok(base.srsCards["ja-v1"].interval <= 36500);
+  assert.ok(SRS.isValidYMD(base.srsCards["ja-v1"].nextReview));
+});
+
+test("P0-1: validate-curriculum rejects XSS in speechLang and js/app.js escapes curriculum interpolations", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+
+  const tmpFile = path.join(os.tmpdir(), "bad-curriculum-xss.js");
+  const orig = fs.readFileSync(path.join(process.cwd(), "data", "curriculum.js"), "utf8");
+  const bad = orig.replace('speechLang: "ja-JP"', 'speechLang: "ja-JP\\"><img onerror=alert(1)>"');
+  fs.writeFileSync(tmpFile, bad, "utf8");
+
+  const run = spawnSync(process.execPath, ["scripts/validate-curriculum.mjs", tmpFile], { encoding: "utf8" });
+  fs.unlinkSync(tmpFile);
+  assert.notEqual(run.status, 0, "Expected validate-curriculum to reject XSS speechLang");
+
+  const appSrc = fs.readFileSync(path.join(process.cwd(), "js", "app.js"), "utf8");
+  for (const rawExpr of ["${lv.title}", "${lv.desc}", "${lesson.title}", "${pack.title}", "${item.word}", "${qItem.q}", "${opt}", "${lang.speechLang}"]) {
+    assert.equal(appSrc.includes(rawExpr), false, `Found unescaped interpolation: ${rawExpr}`);
+  }
+});
   assert.deepEqual(recovered.mistakes, []);
 });
 
