@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate curriculum schema
+        run: node scripts/validate-curriculum.mjs data/curriculum.js
+
+      - name: Verify validator rejects broken fixture
+        run: |
+          cat > /tmp/bad-curriculum.js <<'EOF'
+          window.LingoFlowData = { languages: [{ id: "ja", name: "JP", flag: "🇯🇵", speechLang: "ja-JP", subtitle: "x", levels: [{ level: 1, code: "Lv.1", title: "t", cefr: "A1", desc: "d", lessons: [{ id: "dup", title: "t1", focus: ["a"], grammar: { title: "g", note: "n" }, vocab: [{ id: "v1", word: "w", phonetic: "p", meaning: "m" }], dialogue: [{ speaker: "s", native: "n", zh: "z" }], quiz: [{ q: "q", options: ["a", "b"], answer: 9 }] }] }] }] };
+          EOF
+          if node scripts/validate-curriculum.mjs /tmp/bad-curriculum.js; then
+            echo "ERROR: Validator failed to reject broken fixture"
+            exit 1
+          fi
+          echo "OK: Validator properly rejected broken fixture"
+
+      - name: Run SRS unit tests
+        run: node --test tests/srs.test.mjs
+
+      - name: Check JS syntax
+        run: |
+          node --check js/srs.js
+          node --check js/audio.js
+          node --check js/app.js
+          node --check sw.js
+
+      - name: Check viewport zoom not disabled
+        run: |
+          if grep -q "user-scalable=no" index.html; then
+            echo "ERROR: user-scalable=no found in index.html"
+            exit 1
+          fi
+          echo "OK: viewport allows zoom"

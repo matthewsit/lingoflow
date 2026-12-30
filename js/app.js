@@ -3,6 +3,15 @@
   const Audio = window.LingoAudio;
   const SRS = window.LingoSRS;
 
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   let state = SRS.load();
   let currentView = "dashboard";
   let activeModalLesson = null;
@@ -75,7 +84,7 @@
               label = "不錯喔！再稍微放慢吐字會更準";
             }
             resultBox.className = `pronunciation-result ${tier}`;
-            resultBox.innerHTML = `<strong>準確度 ${score}%</strong> · ${label}<br><small>辨識結果：「${transcript}」</small>`;
+            resultBox.innerHTML = `<strong>準確度 ${esc(score)}%</strong> · ${esc(label)}<br><small>辨識結果：「${esc(transcript)}」</small>`;
             resultBox.style.display = "block";
           },
           onError: (msg) => {
@@ -338,8 +347,8 @@
           <span>待複習卡片：剩餘 ${dueCards.length} 張</span>
           <span>SM-2 記憶演算法</span>
         </div>
-        <div class="srs-word">${card.word}</div>
-        <div class="vocab-phonetic" style="margin-bottom: 10px;">${card.phonetic}</div>
+        <div class="srs-word">${esc(card.word)}</div>
+        <div class="vocab-phonetic" style="margin-bottom: 10px;">${esc(card.phonetic)}</div>
         <div style="display:flex; gap:8px; justify-content:center; margin-bottom:14px; flex-wrap:wrap;">
           <button class="btn btn-outline" id="srsSpeakBtn">🔊 聆聽發音</button>
           <button class="mic-btn" data-text="${encodeURIComponent(card.word)}" data-speech="${card.speechLang}" style="height:auto; padding:10px 14px; font-size:14px;">🎙️ 跟讀檢測</button>
@@ -351,8 +360,8 @@
             ? `<div><button class="btn btn-primary" id="flipCardBtn" style="width:100%;">顯示中文解釋與用法</button></div>`
             : `
           <div class="grammar-box" style="text-align:left; margin-top:10px;">
-            <h4>${card.meaning}</h4>
-            <p class="vocab-usage">${card.usage || ""}</p>
+            <h4>${esc(card.meaning)}</h4>
+            <p class="vocab-usage">${esc(card.usage || "")}</p>
           </div>
           <div class="srs-actions">
             <button class="srs-grade-btn" data-q="0">忘記了<br><small>明天再試</small></button>
@@ -410,8 +419,8 @@
                 <div class="dialogue-line">
                   <div>
                     <div class="dialogue-speaker">錯題紀錄</div>
-                    <div class="vocab-meaning">${m.q}</div>
-                    <div class="vocab-phonetic" style="margin-top:4px;">正確答案：${m.correctAnswer}</div>
+                    <div class="vocab-meaning">${esc(m.q)}</div>
+                    <div class="vocab-phonetic" style="margin-top:4px;">正確答案：${esc(m.correctAnswer)}</div>
                   </div>
                   <button class="btn btn-outline remove-mistake-btn" data-idx="${idx}">已掌握 ✓</button>
                 </div>
@@ -421,7 +430,67 @@
             </div>`
         }
       </section>
+
+      <section class="level-card" style="margin-top:16px;">
+        <div class="level-header">
+          <div>
+            <div class="level-title">💾 學習進度備份與還原</div>
+            <div class="level-desc">進度預設儲存在本機瀏覽器。建議定期匯出 JSON 備份；匯入前會自動驗證格式，失敗不會覆蓋現有進度。</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button class="btn btn-primary" id="exportProgressBtn">匯出 JSON 備份</button>
+          <label class="btn btn-outline" style="cursor:pointer;">
+            匯入 JSON 還原
+            <input type="file" id="importProgressInput" accept=".json,application/json" style="display:none;" />
+          </label>
+          <span id="backupStatusMsg" class="level-desc" style="margin:0;"></span>
+        </div>
+      </section>
     `;
+
+    const exportBtn = document.getElementById("exportProgressBtn");
+    const importInput = document.getElementById("importProgressInput");
+    const statusMsg = document.getElementById("backupStatusMsg");
+
+    if (exportBtn) {
+      exportBtn.addEventListener("click", () => {
+        const json = SRS.exportState(state);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `lingoflow-backup-${SRS.formatDateInTZ()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        if (statusMsg) statusMsg.textContent = "✅ 已匯出備份檔案。";
+      });
+    }
+
+    if (importInput) {
+      importInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = SRS.importState(String(reader.result || ""));
+          if (!result.ok) {
+            if (statusMsg) statusMsg.textContent = `❌ 匯入失敗：${result.error}`;
+            return;
+          }
+          state = result.state;
+          SRS.save(state);
+          applyThemeAndPhonetics();
+          renderLangSwitcher();
+          updateStatsUI();
+          renderMistakesView();
+          const newStatus = document.getElementById("backupStatusMsg");
+          if (newStatus) newStatus.textContent = "✅ 已成功還原學習進度！";
+        };
+        reader.readAsText(file, "utf-8");
+        importInput.value = "";
+      });
+    }
 
     contentArea.querySelectorAll(".remove-mistake-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
