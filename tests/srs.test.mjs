@@ -252,3 +252,63 @@ test("SM-2 reviewCard transitions and easeFactor floor", () => {
   for (let i = 0; i < 15; i++) SRS.reviewCard(state, "ja-v1", 0, now);
   assert.equal(state.srsCards["ja-v1"].easeFactor, 1.3);
 });
+
+test("P1-5: load() strips unknown keys without wiping valid progress and import rejects future lastStudyDate", () => {
+  const now = new Date("2026-12-30T04:00:00Z");
+  const base = makeValidState(now);
+  base.streak = 3;
+  base.lastStudyDate = SRS.formatDateInTZ(now, SRS.DEFAULT_TIMEZONE);
+  base.unknownFutureField = "harmless-extra";
+  localStorage.setItem(SRS.STORAGE_KEY, JSON.stringify(base));
+
+  const loaded = SRS.load(now);
+  assert.equal(loaded.unknownFutureField, undefined);
+  assert.equal(loaded.streak, 3);
+  assert.ok(loaded.srsCards["ja-v1"]);
+
+  const futureState = makeValidState(now);
+  futureState.lastStudyDate = "2099-01-01";
+  const futurePayload = JSON.stringify({
+    app: "lingoflow",
+    schemaVersion: 1,
+    exportedAt: now.toISOString(),
+    state: futureState
+  });
+  const res = SRS.importState(futurePayload);
+  assert.equal(res.ok, false);
+});
+
+test("P1-3: validate-curriculum rejects empty grammar title", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+
+  const tmpFile = path.join(os.tmpdir(), "bad-curriculum-p1.js");
+  const bad = `window.CURRICULUM_DATA = ${JSON.stringify({
+    languages: [{
+      id: "ja",
+      name: "日語",
+      speechLang: "ja-JP",
+      levels: [{
+        id: "n5",
+        title: "N5",
+        desc: "d",
+        lessons: [{
+          id: "l1",
+          title: "t",
+          focus: ["a"],
+          grammar: { title: "", note: "n" },
+          vocab: [{ id: "v1", word: "w", phonetic: "p", meaning: "m" }],
+          dialogue: [{ speaker: "A", native: "x", phonetic: "p", zh: "z" }],
+          quiz: [{ q: "q", options: ["a", "b"], answer: 0 }]
+        }]
+      }]
+    }]
+  })};`;
+  fs.writeFileSync(tmpFile, bad, "utf8");
+
+  const run = spawnSync(process.execPath, ["scripts/validate-curriculum.mjs", tmpFile], { encoding: "utf8" });
+  fs.unlinkSync(tmpFile);
+  assert.notEqual(run.status, 0, "Expected validate-curriculum to reject non-integer quiz answer");
+});

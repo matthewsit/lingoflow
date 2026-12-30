@@ -20,21 +20,21 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Stage A1 Red check (verify old main srs.js was vulnerable)
-        run: |
-          if git show origin/main:js/srs.js > /tmp/old-srs.js 2>/dev/null; then
-            node --input-type=module -e '
-              import { createRequire } from "node:module";
-              const req = createRequire(import.meta.url);
-              const oldSrs = req("/tmp/old-srs.js");
-              const xss = JSON.stringify({ app: "lingoflow", schemaVersion: 1, state: { srsCards: { c1: { id: "c1", langId: "ja", nextReview: "2026-99-99", easeFactor: 2.5, speechLang: "ja-JP\"><img onerror=alert(1)>" } }, mistakes: [null] } });
-              const r = oldSrs.importState(xss);
-              console.log("[RED PROOF] old main importState accepted XSS+null+2026-99-99:", r.ok);
-            '
-          fi
-
       - name: Validate curriculum schema
         run: node scripts/validate-curriculum.mjs data/curriculum.js
+
+      - name: Reject bad curriculum fixture (CI gate)
+        run: |
+          cat > /tmp/bad-curriculum.js <<'EOF'
+          window.CURRICULUM_DATA = {
+            languages: [{ id: "ja", name: "日語", speechLang: "ja-JP\"><img onerror=alert(1)>", levels: [] }]
+          };
+          EOF
+          if node scripts/validate-curriculum.mjs /tmp/bad-curriculum.js; then
+            echo "ERROR: validator accepted invalid curriculum!"
+            exit 1
+          fi
+          echo "[OK] bad curriculum fixture rejected as expected"
 
       - name: Run hardened SRS & import security unit tests (GREEN)
         run: node --test tests/srs.test.mjs
