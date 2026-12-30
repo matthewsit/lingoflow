@@ -1,26 +1,56 @@
 window.LingoAudio = {
   rate: 1.0,
   activeRecognition: null,
+  _voicesCache: [],
+  _voicesBound: false,
 
   setRate(newRate) {
     this.rate = Number(newRate) || 1.0;
   },
 
-  speak(text, langCode) {
+  _ensureVoicesListener() {
+    if (this._voicesBound || !("speechSynthesis" in window)) return;
+    this._voicesBound = true;
+    const refresh = () => {
+      try {
+        this._voicesCache = window.speechSynthesis.getVoices() || [];
+      } catch {
+        this._voicesCache = [];
+      }
+    };
+    refresh();
+    if (typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", refresh);
+    } else if ("onvoiceschanged" in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = refresh;
+    }
+  },
+
+  speak(text, langCode, onWarning) {
     if (!("speechSynthesis" in window)) {
-      alert("您的瀏覽器不支援語音合成 (Web Speech API)。");
+      const msg = "您的瀏覽器不支援語音合成 (Web Speech API)。";
+      if (typeof onWarning === "function") onWarning(msg);
+      else alert(msg);
       return;
     }
+    this._ensureVoicesListener();
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = langCode || "en-US";
     utterance.rate = this.rate;
 
-    const voices = window.speechSynthesis.getVoices();
+    const voices = (window.speechSynthesis.getVoices() || []).length
+      ? window.speechSynthesis.getVoices()
+      : this._voicesCache;
+    const prefix = utterance.lang.split("-")[0].toLowerCase();
     const matched = voices.find((v) =>
-      v.lang.toLowerCase().startsWith(utterance.lang.split("-")[0].toLowerCase())
+      v.lang && v.lang.toLowerCase().startsWith(prefix)
     );
-    if (matched) utterance.voice = matched;
+    if (matched) {
+      utterance.voice = matched;
+    } else if (voices.length > 0 && typeof onWarning === "function") {
+      onWarning(`目前裝置缺少 ${utterance.lang} 系統語音包，已使用預設語音嘗試發音。`);
+    }
 
     window.speechSynthesis.speak(utterance);
   },
