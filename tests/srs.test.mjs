@@ -178,6 +178,7 @@ test("load() recovers safely from corrupted localStorage and backs up raw value"
   const recovered = SRS.load(new Date("2026-12-30T04:00:00Z"));
   assert.ok(SRS.lastRecoveryWarning, "Expected recovery warning message");
   assert.equal(globalThis.localStorage.getItem(SRS.CORRUPT_BACKUP_KEY), '{"mistakes":[null]}');
+  assert.deepEqual(recovered.mistakes, []);
 });
 
 test("P0-2: applyImportAtomically rejects 1e9 upper-bound overflow values and boundary reviewCard does not throw", () => {
@@ -229,8 +230,6 @@ test("P0-1: validate-curriculum rejects XSS in speechLang and js/app.js escapes 
   for (const rawExpr of ["${lv.title}", "${lv.desc}", "${lesson.title}", "${pack.title}", "${item.word}", "${qItem.q}", "${opt}", "${lang.speechLang}"]) {
     assert.equal(appSrc.includes(rawExpr), false, `Found unescaped interpolation: ${rawExpr}`);
   }
-});
-  assert.deepEqual(recovered.mistakes, []);
 });
 
 test("SM-2 reviewCard transitions and easeFactor floor", () => {
