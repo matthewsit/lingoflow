@@ -284,10 +284,28 @@ test("P1-3: validate-curriculum rejects empty grammar title", async () => {
   const path = await import("node:path");
   const { spawnSync } = await import("node:child_process");
 
-  const orig = fs.readFileSync(path.join(process.cwd(), "data", "curriculum.js"), "utf8");
   const tmpFile = path.join(os.tmpdir(), "bad-curriculum-p1.js");
-  const bad = orig.replace(/grammar:\s*\{\s*title:\s*"[^"]+"/, 'grammar: { title: ""');
-  assert.notEqual(bad, orig, "Expected fixture mutation to change curriculum.js");
+  const bad = `window.CURRICULUM_DATA = ${JSON.stringify({
+    languages: [{
+      id: "ja",
+      name: "日語",
+      speechLang: "ja-JP",
+      levels: [{
+        id: "n5",
+        title: "N5",
+        desc: "d",
+        lessons: [{
+          id: "l1",
+          title: "t",
+          focus: ["a"],
+          grammar: { title: "", note: "n" },
+          vocab: [{ id: "v1", word: "w", phonetic: "p", meaning: "m" }],
+          dialogue: [{ speaker: "A", native: "x", phonetic: "p", zh: "z" }],
+          quiz: [{ q: "q", options: ["a", "b"], answer: 0 }]
+        }]
+      }]
+    }]
+  })};`;
   fs.writeFileSync(tmpFile, bad, "utf8");
 
   const run = spawnSync(process.execPath, ["scripts/validate-curriculum.mjs", tmpFile], { encoding: "utf8" });
