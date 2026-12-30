@@ -1,4 +1,4 @@
-import fs from "node:fs";
+﻿import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
@@ -36,6 +36,9 @@ if (!data || typeof data !== "object") {
       if (typeof lang[field] !== "string" || !lang[field].trim()) {
         errors.push(`${lp}.${field} must be a non-empty string`);
       }
+    }
+    if (typeof lang.speechLang === "string" && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(lang.speechLang)) {
+      errors.push(`${lp}.speechLang invalid BCP-47 tag: ${lang.speechLang}`);
     }
     if (lang.id) {
       if (langIds.has(lang.id)) errors.push(`Duplicate language id: ${lang.id}`);
