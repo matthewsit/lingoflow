@@ -1,8 +1,14 @@
-// SM-2 Spaced Repetition System + Strict Validated User Progress Storage
+﻿// SM-2 Spaced Repetition System + Strict Validated User Progress Storage
 (function (root) {
   const DEFAULT_TIMEZONE = "Asia/Hong_Kong";
   const SCHEMA_VERSION = 1;
   const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
+  const MAX_INTERVAL_DAYS = 36500; // 100 years
+  const MAX_REPETITIONS = 10000;
+  const MAX_EASE_FACTOR = 10.0;
+  const MAX_STREAK = 36500;
+  const MAX_DAILY_XP = 1000000;
+  const MAX_DAILY_GOAL = 100000;
   const PRE_IMPORT_BACKUP_KEY = "lingoflow_state_backup_before_import";
   const CORRUPT_BACKUP_KEY = "lingoflow_state_corrupted_backup";
 
@@ -82,8 +88,12 @@
   }
 
   function addDaysYMD(ymd, days) {
+    const safeDays = Math.min(MAX_INTERVAL_DAYS, Math.max(-MAX_INTERVAL_DAYS, Math.trunc(Number(days) || 0)));
     const [y, m, d] = ymd.split("-").map(Number);
-    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    const dt = new Date(Date.UTC(y, m - 1, d + safeDays));
+    if (Number.isNaN(dt.getTime())) {
+      throw new RangeError(`addDaysYMD overflow for ${ymd} + ${days}`);
+    }
     return dt.toISOString().slice(0, 10);
   }
 
@@ -116,14 +126,14 @@
     if (!isValidYMD(c.nextReview)) {
       return `srsCards["${id}"].nextReview 必須為真實日期（YYYY-MM-DD）。`;
     }
-    if (typeof c.interval !== "number" || !Number.isFinite(c.interval) || c.interval < 0) {
-      return `srsCards["${id}"].interval 必須為非負有限數字。`;
+    if (typeof c.interval !== "number" || !Number.isFinite(c.interval) || c.interval < 0 || c.interval > MAX_INTERVAL_DAYS) {
+      return `srsCards["${id}"].interval 必須為 0..${MAX_INTERVAL_DAYS} 的有限數字。`;
     }
-    if (!Number.isInteger(c.repetitions) || c.repetitions < 0) {
-      return `srsCards["${id}"].repetitions 必須為非負整數。`;
+    if (!Number.isInteger(c.repetitions) || c.repetitions < 0 || c.repetitions > MAX_REPETITIONS) {
+      return `srsCards["${id}"].repetitions 必須為 0..${MAX_REPETITIONS} 的整數。`;
     }
-    if (typeof c.easeFactor !== "number" || !Number.isFinite(c.easeFactor) || c.easeFactor < 1.3) {
-      return `srsCards["${id}"].easeFactor 必須為 >= 1.3 的有限數字。`;
+    if (typeof c.easeFactor !== "number" || !Number.isFinite(c.easeFactor) || c.easeFactor < 1.3 || c.easeFactor > MAX_EASE_FACTOR) {
+      return `srsCards["${id}"].easeFactor 必須為 1.3..${MAX_EASE_FACTOR} 的有限數字。`;
     }
     return null;
   }
@@ -165,11 +175,11 @@
       if (!(req in s)) return `state 缺少必要欄位 "${req}"。`;
     }
     if (typeof s.activeLang !== "string" || !s.activeLang.trim()) return "activeLang 必須為非空字串。";
-    if (!Number.isInteger(s.streak) || s.streak < 0) return "streak 必須為非負整數。";
+    if (!Number.isInteger(s.streak) || s.streak < 0 || s.streak > MAX_STREAK) return `streak 必須為 0..${MAX_STREAK} 的整數。`;
     if (!isValidYMD(s.lastStudyDate)) return "lastStudyDate 必須為真實日期（YYYY-MM-DD）。";
     if (s.studiedToday !== undefined && typeof s.studiedToday !== "boolean") return "studiedToday 必須為布林值。";
-    if (typeof s.dailyXp !== "number" || !Number.isFinite(s.dailyXp) || s.dailyXp < 0) return "dailyXp 必須為非負有限數字。";
-    if (typeof s.dailyGoal !== "number" || !Number.isFinite(s.dailyGoal) || s.dailyGoal <= 0) return "dailyGoal 必須為正有限數字。";
+    if (typeof s.dailyXp !== "number" || !Number.isFinite(s.dailyXp) || s.dailyXp < 0 || s.dailyXp > MAX_DAILY_XP) return `dailyXp 必須為 0..${MAX_DAILY_XP} 的有限數字。`;
+    if (typeof s.dailyGoal !== "number" || !Number.isFinite(s.dailyGoal) || s.dailyGoal <= 0 || s.dailyGoal > MAX_DAILY_GOAL) return `dailyGoal 必須為 1..${MAX_DAILY_GOAL} 的有限數字。`;
     if (typeof s.showPhonetics !== "boolean") return "showPhonetics 必須為布林值。";
     if (s.theme !== "light" && s.theme !== "dark") return "theme 必須為 light 或 dark。";
     if (s.syncedRemote !== undefined && typeof s.syncedRemote !== "boolean") return "syncedRemote 必須為布林值。";
@@ -322,14 +332,17 @@
         } else if (card.repetitions === 1) {
           card.interval = 6;
         } else {
-          card.interval = Math.round(card.interval * card.easeFactor);
+          card.interval = Math.min(MAX_INTERVAL_DAYS, Math.round(card.interval * card.easeFactor));
         }
-        card.repetitions += 1;
+        card.repetitions = Math.min(MAX_REPETITIONS, card.repetitions + 1);
       }
 
-      card.easeFactor = Math.max(
-        1.3,
-        card.easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
+      card.easeFactor = Math.min(
+        MAX_EASE_FACTOR,
+        Math.max(
+          1.3,
+          card.easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
+        )
       );
 
       const today = formatDateInTZ(now, timeZone);
