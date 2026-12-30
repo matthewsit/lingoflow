@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const Data = window.LingoFlowData;
   const Audio = window.LingoAudio;
   const SRS = window.LingoSRS;
@@ -179,9 +179,9 @@
           <div class="level-card">
             <div class="level-header">
               <div>
-                <span class="level-badge">${lv.code} · ${lv.cefr}</span>
-                <div class="level-title">${lv.title}</div>
-                <div class="level-desc">${lv.desc}</div>
+                <span class="level-badge">${esc(lv.code)} · ${esc(lv.cefr)}</span>
+                <div class="level-title">${esc(lv.title)}</div>
+                <div class="level-desc">${esc(lv.desc)}</div>
               </div>
             </div>
             <div class="lessons-row">
@@ -189,14 +189,14 @@
                 .map((lesson) => {
                   const isDone = state.completedLessons.includes(lesson.id);
                   return `
-                  <div class="lesson-tile ${isDone ? "completed" : ""}" data-level="${lv.level}" data-lesson="${lesson.id}">
+                  <div class="lesson-tile ${isDone ? "completed" : ""}" data-level="${esc(lv.level)}" data-lesson="${esc(lesson.id)}">
                     <div class="lesson-tile-top">
                       <span>${isDone ? "✅ 已完成" : "📖 未開始"}</span>
                       <span>${lesson.vocab.length} 詞 · ${lesson.quiz.length} 題</span>
                     </div>
-                    <div class="lesson-tile-title">${lesson.title}</div>
+                    <div class="lesson-tile-title">${esc(lesson.title)}</div>
                     <div class="lesson-tile-tags">
-                      ${lesson.focus.map((tag) => `<span class="mini-tag">${tag}</span>`).join("")}
+                      ${lesson.focus.map((tag) => `<span class="mini-tag">${esc(tag)}</span>`).join("")}
                     </div>
                   </div>
                 `;
@@ -249,11 +249,11 @@
             return `
             <div class="feed-card">
               <div class="feed-meta">
-                <span>${pack.weekId} · ${pack.date}</span>
-                <span class="mini-tag">${pack.badge}</span>
+                <span>${esc(pack.weekId)} · ${esc(pack.date)}</span>
+                <span class="mini-tag">${esc(pack.badge)}</span>
               </div>
-              <h3>${pack.title}</h3>
-              <p class="level-desc">${pack.summary}</p>
+              <h3>${esc(pack.title)}</h3>
+              <p class="level-desc">${esc(pack.summary)}</p>
               ${displayItems
                 .map(
                   (item, idx) => `
@@ -269,7 +269,7 @@
                   <div class="vocab-meaning">${esc(item.meaning)}</div>
                   <div class="vocab-usage">${esc(item.note)}</div>
                   <div class="pronunciation-result" style="display:none;"></div>
-                  <button class="btn btn-outline add-feed-srs" data-pack="${pack.weekId}" data-idx="${idx}" style="margin-top:6px; padding:6px 10px; font-size:12px;">
+                  <button class="btn btn-outline add-feed-srs" data-pack="${esc(pack.weekId)}" data-idx="${idx}" style="margin-top:6px; padding:6px 10px; font-size:12px;">
                     ＋ 加入 SRS 記憶複習
                   </button>
                 </div>
@@ -332,7 +332,7 @@
     if (dueCards.length === 0) {
       contentArea.innerHTML = `
         <div class="srs-box">
-          <h2>🧠 ${lang.flag} ${lang.name} 間隔重複複習</h2>
+          <h2>🧠 ${esc(lang.flag)} ${esc(lang.name)} 間隔重複複習</h2>
           <p class="level-desc" style="margin: 14px 0;">目前沒有到期的複習卡片！請先到「學習路線圖」完成課程，或從「每日更新」加入新單字。</p>
           <button class="btn btn-primary" id="backToMapBtn">前往學習路線圖</button>
         </div>
@@ -406,7 +406,7 @@
       <section class="level-card">
         <div class="level-header">
           <div>
-            <div class="level-title">📌 ${lang.flag} ${lang.name} 錯題本</div>
+            <div class="level-title">📌 ${esc(lang.flag)} ${esc(lang.name)} 錯題本</div>
             <div class="level-desc">測驗答錯的題目會自動收錄於此，方便針對弱點重複強化。</div>
           </div>
         </div>
@@ -569,8 +569,8 @@
     if (activeModalTab === "vocab") {
       modalBody.innerHTML = `
         <div class="grammar-box">
-          <h4>💡 核心文法：${activeModalLesson.grammar.title}</h4>
-          <p style="font-size:14px;">${activeModalLesson.grammar.note}</p>
+          <h4>💡 核心文法：${esc(activeModalLesson.grammar.title)}</h4>
+          <p style="font-size:14px;">${esc(activeModalLesson.grammar.note)}</p>
         </div>
         <div class="vocab-list">
           ${activeModalLesson.vocab
@@ -626,12 +626,12 @@
           .map(
             (qItem, qIdx) => `
           <div class="quiz-card" data-qidx="${qIdx}">
-            <div class="quiz-question">Q${qIdx + 1}. ${qItem.q}</div>
+            <div class="quiz-question">Q${qIdx + 1}. ${esc(qItem.q)}</div>
             <div class="quiz-options">
               ${qItem.options
                 .map(
                   (opt, oIdx) => `
-                <button class="quiz-option" data-qidx="${qIdx}" data-oidx="${oIdx}">${opt}</button>
+                <button class="quiz-option" data-qidx="${qIdx}" data-oidx="${oIdx}">${esc(opt)}</button>
               `
                 )
                 .join("")}
