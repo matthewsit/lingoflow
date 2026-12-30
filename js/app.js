@@ -43,6 +43,55 @@
     updateStatsUI();
   }
 
+  function attachMicHandlers(container, defaultSpeechLang) {
+    container.querySelectorAll(".mic-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetText = decodeURIComponent(btn.dataset.text);
+        const speechLang = btn.dataset.speech || defaultSpeechLang;
+        const resultBox = btn.closest("[data-pronounce-wrap]").querySelector(".pronunciation-result");
+
+        if (btn.classList.contains("listening")) {
+          Audio.stopListening();
+          return;
+        }
+
+        Audio.evaluatePronunciation(targetText, speechLang, {
+          onStart: () => {
+            btn.classList.add("listening");
+            btn.textContent = "⏹️ 聆聽中…";
+            resultBox.className = "pronunciation-result";
+            resultBox.textContent = "請對著麥克風大聲朗讀…";
+            resultBox.style.display = "block";
+          },
+          onResult: ({ transcript, score }) => {
+            let tier = "low";
+            let label = "再試一次！建議先按 🔊 聽 0.7x 慢速示範";
+            if (score >= 80) {
+              tier = "good";
+              label = "非常標準！(+5 XP)";
+              addXp(5);
+            } else if (score >= 55) {
+              tier = "mid";
+              label = "不錯喔！再稍微放慢吐字會更準";
+            }
+            resultBox.className = `pronunciation-result ${tier}`;
+            resultBox.innerHTML = `<strong>準確度 ${score}%</strong> · ${label}<br><small>辨識結果：「${transcript}」</small>`;
+            resultBox.style.display = "block";
+          },
+          onError: (msg) => {
+            resultBox.className = "pronunciation-result low";
+            resultBox.textContent = msg;
+            resultBox.style.display = "block";
+          },
+          onEnd: () => {
+            btn.classList.remove("listening");
+            btn.textContent = "🎙️ 跟讀";
+          }
+        });
+      });
+    });
+  }
+
   function applyThemeAndPhonetics() {
     document.documentElement.setAttribute("data-theme", state.theme);
     themeToggleBtn.textContent = state.theme === "dark" ? "☀️" : "🌙";
@@ -198,14 +247,18 @@
               ${displayItems
                 .map(
                   (item, idx) => `
-                <div class="vocab-card">
+                <div class="vocab-card" data-pronounce-wrap>
                   <div class="vocab-top">
                     <span class="vocab-word">${item.word}</span>
-                    <button class="speak-btn feed-speak" data-text="${encodeURIComponent(item.word)}" data-speech="${lang.speechLang}" title="朗讀發音">🔊</button>
+                    <div class="audio-actions">
+                      <button class="speak-btn feed-speak" data-text="${encodeURIComponent(item.word)}" data-speech="${lang.speechLang}" title="朗讀發音">🔊</button>
+                      <button class="mic-btn" data-text="${encodeURIComponent(item.word)}" data-speech="${lang.speechLang}" title="跟讀檢測">🎙️ 跟讀</button>
+                    </div>
                   </div>
                   <div class="vocab-phonetic">${item.phonetic}</div>
                   <div class="vocab-meaning">${item.meaning}</div>
                   <div class="vocab-usage">${item.note}</div>
+                  <div class="pronunciation-result" style="display:none;"></div>
                   <button class="btn btn-outline add-feed-srs" data-pack="${pack.weekId}" data-idx="${idx}" style="margin-top:6px; padding:6px 10px; font-size:12px;">
                     ＋ 加入 SRS 記憶複習
                   </button>
@@ -234,6 +287,8 @@
         Audio.speak(decodeURIComponent(btn.dataset.text), btn.dataset.speech);
       });
     });
+
+    attachMicHandlers(contentArea, lang.speechLang);
 
     contentArea.querySelectorAll(".add-feed-srs").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -278,14 +333,18 @@
 
     const card = dueCards[0];
     contentArea.innerHTML = `
-      <div class="srs-box">
+      <div class="srs-box" data-pronounce-wrap>
         <div class="feed-meta">
           <span>待複習卡片：剩餘 ${dueCards.length} 張</span>
           <span>SM-2 記憶演算法</span>
         </div>
         <div class="srs-word">${card.word}</div>
         <div class="vocab-phonetic" style="margin-bottom: 10px;">${card.phonetic}</div>
-        <button class="btn btn-outline" id="srsSpeakBtn" style="margin-bottom: 14px;">🔊 聆聽發音</button>
+        <div style="display:flex; gap:8px; justify-content:center; margin-bottom:14px; flex-wrap:wrap;">
+          <button class="btn btn-outline" id="srsSpeakBtn">🔊 聆聽發音</button>
+          <button class="mic-btn" data-text="${encodeURIComponent(card.word)}" data-speech="${card.speechLang}" style="height:auto; padding:10px 14px; font-size:14px;">🎙️ 跟讀檢測</button>
+        </div>
+        <div class="pronunciation-result" style="display:none; margin-bottom:14px;"></div>
 
         ${
           !srsFlipped
@@ -309,6 +368,8 @@
     document.getElementById("srsSpeakBtn").addEventListener("click", () => {
       Audio.speak(card.word, card.speechLang);
     });
+
+    attachMicHandlers(contentArea, card.speechLang);
 
     if (!srsFlipped) {
       document.getElementById("flipCardBtn").addEventListener("click", () => {
@@ -408,14 +469,18 @@
           ${activeModalLesson.vocab
             .map(
               (v) => `
-            <div class="vocab-card">
+            <div class="vocab-card" data-pronounce-wrap>
               <div class="vocab-top">
                 <span class="vocab-word">${v.word}</span>
-                <button class="speak-btn modal-speak" data-text="${encodeURIComponent(v.word)}">🔊</button>
+                <div class="audio-actions">
+                  <button class="speak-btn modal-speak" data-text="${encodeURIComponent(v.word)}" title="朗讀發音">🔊</button>
+                  <button class="mic-btn" data-text="${encodeURIComponent(v.word)}" title="跟讀檢測">🎙️ 跟讀</button>
+                </div>
               </div>
               <div class="vocab-phonetic">${v.phonetic}</div>
               <div class="vocab-meaning">${v.meaning}</div>
               <div class="vocab-usage">${v.usage}</div>
+              <div class="pronunciation-result" style="display:none;"></div>
             </div>
           `
             )
@@ -428,14 +493,20 @@
           ${activeModalLesson.dialogue
             .map(
               (d) => `
-            <div class="dialogue-line">
-              <div>
-                <div class="dialogue-speaker">${d.speaker}</div>
-                <div class="dialogue-native">${d.native}</div>
-                <div class="dialogue-phonetic">${d.phonetic}</div>
-                <div class="dialogue-zh">${d.zh}</div>
+            <div class="dialogue-line" data-pronounce-wrap style="flex-direction:column;">
+              <div style="display:flex; justify-content:space-between; width:100%; align-items:flex-start; gap:12px;">
+                <div>
+                  <div class="dialogue-speaker">${d.speaker}</div>
+                  <div class="dialogue-native">${d.native}</div>
+                  <div class="dialogue-phonetic">${d.phonetic}</div>
+                  <div class="dialogue-zh">${d.zh}</div>
+                </div>
+                <div class="audio-actions">
+                  <button class="speak-btn modal-speak" data-text="${encodeURIComponent(d.native)}" title="朗讀對話">🔊</button>
+                  <button class="mic-btn" data-text="${encodeURIComponent(d.native)}" title="跟讀檢測">🎙️ 跟讀</button>
+                </div>
               </div>
-              <button class="speak-btn modal-speak" data-text="${encodeURIComponent(d.native)}">🔊</button>
+              <div class="pronunciation-result" style="display:none; width:100%;"></div>
             </div>
           `
             )
@@ -507,6 +578,8 @@
         Audio.speak(decodeURIComponent(btn.dataset.text), lang.speechLang);
       });
     });
+
+    attachMicHandlers(modalBody, lang.speechLang);
   }
 
   function switchView(viewName) {
