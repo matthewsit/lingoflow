@@ -256,6 +256,7 @@ test("SM-2 reviewCard transitions and easeFactor floor", () => {
 test("P1-5: load() strips unknown keys without wiping valid progress and import rejects future lastStudyDate", () => {
   const now = new Date("2026-12-30T04:00:00Z");
   const base = makeValidState(now);
+  base.lastStudyDate = SRS.formatDateInTZ(now, SRS.DEFAULT_TIMEZONE);
   base.unknownFutureField = "harmless-extra";
   localStorage.setItem(SRS.STORAGE_KEY, JSON.stringify(base));
 
@@ -284,7 +285,8 @@ test("P1-3: validate-curriculum rejects empty grammar note or non-integer quiz a
 
   const orig = fs.readFileSync(path.join(process.cwd(), "data", "curriculum.js"), "utf8");
   const tmpFile = path.join(os.tmpdir(), "bad-curriculum-p1.js");
-  const bad = orig.replace(/answer:\s*0/, "answer: 0.5");
+  const bad = orig.replace(/"?answer"?:\s*0/, '"answer": 0.5');
+  assert.notEqual(bad, orig, "Expected fixture mutation to change curriculum.js");
   fs.writeFileSync(tmpFile, bad, "utf8");
 
   const run = spawnSync(process.execPath, ["scripts/validate-curriculum.mjs", tmpFile], { encoding: "utf8" });
